@@ -1,0 +1,61 @@
+import { projectOf } from './project.mjs';
+import { hostAnswer } from './answer.mjs';
+
+// A comparison is conditional. Rebuild from the same input on every call and
+// intersect with each original bound, even when a row occurs more than once.
+function conditional(project, reference, conditions) {
+  const { input, labels, terms } = project;
+  const rows = input.rows.map((row) => ({ ...row }));
+  for (const { row, relation, lostCachedInputTokens } of conditions) {
+    const target = rows[row - 1];
+    if (!target) throw Error('Unknown row');
+    const n = BigInt(lostCachedInputTokens);
+    if (n > BigInt(target.read)) throw Error('Loss exceeds reads');
+    if (relation !== 'at_most' && n > BigInt(target.lostAtLeast ?? 0)) {
+      target.lostAtLeast = String(n);
+    }
+    if (relation !== 'at_least' && n < BigInt(target.lostAtMost ?? target.read)) {
+      target.lostAtMost = String(n);
+    }
+  }
+  // The full calculation also checks joint feasibility against total loss.
+  return projectOf({ ...input, rows }, terms.tariff.models, labels, reference);
+}
+
+// Only send a one-based row position to the host. Even a valid internal
+// identifier in an imported report might mean something to its owner.
+function summary(project, answer) {
+  const { decision, aUsd, bUsd, bMinusAUsd, followUp } = answer;
+  const result = { decision, aUsd, bUsd, bMinusAUsd, followUp: null };
+  if (followUp) {
+    const { model, ...bounds } = followUp;
+    const row = 1 + project.input.rows.findIndex((r) => r.model === model);
+    if (!row) throw Error('row');
+    result.followUp = { row, ...bounds };
+  }
+  return result;
+}
+
+export function scenarioReader({ project, reference }) {
+  const source = hostAnswer(project, reference);
+  const { scope, usageAttested, vendorPricesAttested, assumptions } = source;
+  const asLoaded = summary(project, source);
+  return (conditions) => {
+    let whatIf = null;
+    if (conditions?.length) {
+      const p = conditional(project, reference, conditions);
+      whatIf = { conditions, ...summary(p, hostAnswer(p, reference)) };
+    }
+    return {
+      version: 'api-quote-review/scenario-v1',
+      scope,
+      usageAttested,
+      vendorPricesAttested,
+      assumptions,
+      rows: project.input.rows.length,
+      asLoaded,
+      whatIf,
+      reference: source.reference,
+    };
+  };
+}

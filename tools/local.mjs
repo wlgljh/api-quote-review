@@ -109,8 +109,8 @@ export function mount({ cli, cwd }, { image, policy, pin }) {
 }
 
 // Minimal newline-delimited MCP client. One outstanding request, no network or host setup.
-export async function withReader({ opts }, config, run) {
-  const p = spawn(process.execPath, [bin('mcp', 'knolo-mcp'), '--config', config], opts);
+export async function withStdio(opts, args, run) {
+  const p = spawn(process.execPath, args, opts);
   const closed = new Promise((resolve, reject) => {
     p.once('error', reject);
     p.once('close', resolve);
@@ -158,11 +158,7 @@ export async function withReader({ opts }, config, run) {
       clientInfo: { name: 'api-quote-review', version: '1.0.0' },
     });
     send({ method: 'notifications/initialized' });
-    return await run(async (name, args = {}) => {
-      const reply = await ask('tools/call', { name, arguments: args });
-      if (reply.isError) throw Error(reply.content[0].text);
-      return reply.structuredContent ?? JSON.parse(reply.content[0].text);
-    });
+    return await run(ask);
   } finally {
     p.stdin.end();
     const stop = setTimeout(() => p.kill(), 2000);
@@ -170,4 +166,14 @@ export async function withReader({ opts }, config, run) {
     clearTimeout(stop);
     lines.close();
   }
+}
+
+export function withReader({ opts }, config, run) {
+  return withStdio(opts, [bin('mcp', 'knolo-mcp'), '--config', config], (ask) =>
+    run(async (name, args = {}) => {
+      const reply = await ask('tools/call', { name, arguments: args });
+      if (reply.isError) throw Error(reply.content[0].text);
+      return reply.structuredContent ?? JSON.parse(reply.content[0].text);
+    }),
+  );
 }

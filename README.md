@@ -38,11 +38,14 @@ npm run rebuild
 | Command | Check |
 | --- | --- |
 | `npm test` | Independent billing oracles, saved reports, DOM interactions, accessibility rules and a deterministic rebuild of the standalone page and figures. |
+| `npm run demo:host` | Ask the local MCP tool about both sides of the cutoff, then confirm the original answer is unchanged. No model call. |
 | `npm run verify` | Verify and cite the four shipped receipt bundles, read the exact objects via MCP and reproduce the decision. |
 | `npm run replay` | Search the same image again and export fresh, redacted receipts. |
 | `npm run rebuild` | Build an image from only the four public Markdown cards, compare both pins and replay the workflow. |
 
 ### For an agent host
+
+Run `npm run demo:host` for a live stdio conversation. The [local MCP tool](HOST.md#local-mcp-tool) lets a host ask “What if row 2 lost at least 48,838 cached input tokens?” The reply keeps the original `NEED_SPLIT` beside the conditional `A_CHEAPER`. Each call starts from the same file. For one-off checks run these commands.
 
 ```sh
 node tools/check-report.mjs --json examples/aggregate.json

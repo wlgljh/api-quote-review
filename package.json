@@ -13,6 +13,7 @@
     "site": "node tools/site.mjs",
     "verify": "node tools/replay.mjs verify",
     "replay": "node tools/replay.mjs demo",
+    "demo:host": "node tools/demo-host.mjs",
     "rebuild": "node tools/replay.mjs rebuild"
   },
   "devDependencies": {
@@ -22,9 +23,11 @@
     "@knolo/exchange": "0.1.1",
     "@knolo/mcp": "0.2.4",
     "@knolo/tools": "0.2.2",
+    "@modelcontextprotocol/server": "2.6.0",
     "axe-core": "4.11.1",
     "css-tree": "3.1.0",
     "esbuild-wasm": "0.25.12",
-    "jsdom": "26.1.0"
+    "jsdom": "26.1.0",
+    "zod": "4.6.7"
   }
 }

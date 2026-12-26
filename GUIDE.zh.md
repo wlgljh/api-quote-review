@@ -57,7 +57,23 @@ node tools/check-report.mjs --json examples/aggregate.json
 node tools/check-report.mjs --json --retained 1800000 examples/quotes.csv
 ```
 
-使用 Node.js 22 或 24。锁定依赖安装后可以离线运行。把最后一行的文件名替换为导出的 JSON，即可在命令行独立复算。若只需人类可读摘要，去掉 `--json`。
+使用 Node.js 22 或 24。安装锁定的依赖后可以离线运行。复算页面导出的报告时，用报告路径替换倒数第二行的 `examples/aggregate.json`。最后一行专供表格使用，`1800000` 表示 B 保留的缓存输入 Token 总数。想看文字摘要，可去掉 `--json`。
+
+## 让助手追问缺少的数据
+
+在项目目录运行 `node tools/demo-host.mjs --zh`，无需配置助手或调用模型。演示通过标准输入输出实际连接本地 MCP 服务，连续试算两次，再读一次原始报价。两次选择相反，但原始报价始终缺少同一项实测值。
+
+如需连接支持 `mcpServers` 的本地客户端，先用示例生成一段配置。
+
+```sh
+node tools/quote-mcp.mjs --config examples/aggregate.json
+```
+
+程序只打印配置。合并其中的 `api-quote-review` 项，保留客户端的其他服务。配置里有本机绝对路径，请勿公开。可以这样提问。
+
+> 先看原始报价，能确定哪份更省吗？如果第 2 行至少损失 48,838 个缓存输入 Token，结论怎么变？请把假设和已知信息分开。
+
+`review_api_quote` 每次从启动时读入的同一份数据计算。`asLoaded` 是原结论，`whatIf` 是当次假设。数据行从 1 数起，表头不算。要采用实测值，请在网页里录入、重新保存 JSON，再重启服务。工具结果用行号代替模型名，仍包含金额、数量界限和示例凭据。客户端可能将结果转发给模型。处理敏感报价前，请先确认客户端的数据去向，或直接用离线网页。详见[调用格式](HOST.md#local-mcp-tool)。
 
 [算法与输入契约](METHOD.md) · [复核步骤](VERIFY.md) · [机器可读结果](HOST.md) · [许可](LICENSE)
 
