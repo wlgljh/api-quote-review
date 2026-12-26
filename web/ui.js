@@ -77,6 +77,21 @@ export function fill(node, content) {
   if (!(content instanceof Markup)) throw Error('Expected template');
   node.innerHTML = content.value;
 }
+// Keep small comparisons compact. A large import needs a way to reach any
+// row with a keyboard without stepping through every preceding price field.
+export function jumpToModel(rows) {
+  if (rows.length < 6) return '';
+  return h`<div class="model-jump">
+    <div class="field">
+      <label for="jump-model">${t('Find a model', '查找模型')}</label>
+      <select id="jump-model">${rows.map(
+        ([key, label], i) =>
+          h`<option id="jump-name-${key}" value="${key}">${i + 1} · ${label}</option>`,
+      )}</select>
+    </div>
+    <button class="btn soft" data-action="jump" type="button">${t('Go to row', '定位')}${icon('arrow', 16)}</button>
+  </div>`;
+}
 export function say(message) {
   id('notice').textContent = message;
 }

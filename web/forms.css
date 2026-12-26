@@ -17,6 +17,33 @@
   min-height: 42px;
   gap: 16px;
 }
+.editor-tools button,
+.edit-head .remove,
+#sheet-form button {
+  flex: none;
+  white-space: nowrap;
+}
+.model-jump {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  max-width: 475px;
+}
+.model-jump select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.model-jump .btn {
+  min-height: 45px;
+}
+.detail .model-jump {
+  margin-bottom: 18px;
+}
+.edit-card input,
+.cost-table [data-row] {
+  scroll-margin-block: 100px;
+}
 .edit-card,
 .side,
 .evidence-card,
@@ -360,6 +387,60 @@ pre {
 }
 #modal::backdrop {
   background: rgba(11, 37, 31, 0.48);
+}
+#modal:has(#sheet-form) {
+  width: 578px;
+}
+#sheet-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 12px;
+  gap: 14px;
+  font-size: 15px;
+}
+.sheet-tools {
+  column-gap: 16px;
+  row-gap: 4px;
+}
+#sheet-text {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  white-space: pre;
+  overflow: auto;
+  resize: vertical;
+  tab-size: 8;
+}
+#sheet-text::placeholder {
+  white-space: normal;
+  font-family: system-ui, sans-serif;
+  color: #586c64;
+}
+#sheet-text[aria-invalid='true'] {
+  border-color: var(--error);
+}
+#sheet-preview {
+  border-radius: 12px;
+  background-color: var(--pale);
+  color: var(--deep);
+  line-height: 1.65;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+#sheet-preview:empty {
+  display: none;
+}
+#sheet-error {
+  background: #fff3eb;
+  border-radius: 9px;
+  padding: 10px 12px;
+}
+#sheet-form .dialog-choices {
+  margin-top: 0;
+}
+#sheet-form .btn {
+  min-width: 116px;
+}
+#sheet-warning {
+  font-size: 14px;
 }
 .dialog-inner {
   padding: 21px 24px 24px;

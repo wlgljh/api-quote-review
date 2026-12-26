@@ -28,11 +28,12 @@ import {
   premium,
   measurementFields,
 } from './comparison.js';
-import { itemSection, detail, fees, paper } from './detail.js';
+import { itemSection, renderDetails, openFees, paper } from './detail.js';
 import { inspect, evidencePrompt } from './evidence.js';
 import { draftOf, add, validate, integer, readTotal, rowDraft } from './edit-model.js';
 import { editor, showErrors, editField } from './editor.js';
 import { saveData, download, copyText, modal, exportModal, importModal } from './export.js';
+import { sheetModal } from './sheet-modal.js';
 
 const locations = ['compare', 'edit', 'proof'];
 let ref, project, x, simulation, edge, draft, observer, lang, page, lastWidth;
@@ -112,7 +113,7 @@ function chrome() {
     id('footer'),
     h`<div class="wrap foot-inner">
     <p>${icon('lock', 15)}${t('Local calculation · No uploads or autosave', '本机计算 · 不上传，不自动保存')}</p>
-    <div class="flex wrap-line">${external(repo, 'GitHub')}${external(repo + '/blob/main/LICENSE', 'Apache-2.0')} <span>v2.0.0</span></div>
+    <div class="flex wrap-line">${external(repo, 'GitHub')}${external(repo + '/blob/main/LICENSE', 'Apache-2.0')} <span>v2.1.0</span></div>
   </div>`,
   );
 }
@@ -138,7 +139,7 @@ function draw(move = false) {
       ${dirty && h`<div class="case-note"><p>${t('Your edits are still in the draft. Showing the last applied comparison.', '草稿尚未应用。此处显示上次计算结果。')}</p><button class="link" data-nav="edit">${t('Resume editing', '继续编辑')}</button></div>`}
       ${prior.length > 0 && h`<div class="case-note"><p>${lastMeasurement()}</p><button class="link" data-action="undo">${icon('undo', 15)}${t('Undo last limit', '撤销上次条件')}</button></div>`}
       ${headline(project)}${workbench(project, x)}${decisions(project)}
-      ${itemSection()}${evidencePrompt(project)}
+      ${itemSection(project)}${evidencePrompt(project)}
       <div class="end-nav">
         <button class="btn soft" data-action="import">${icon('upload')}${t('Open JSON', '打开 JSON')}</button>
         ${!project.original && h`<button class="btn soft" data-action="reset">${icon('undo')}${t('Restore example', '恢复示例')}</button>`}
@@ -168,11 +169,6 @@ function paintGraph() {
   id('track-wrap').style.marginLeft = g.left - 10 + 'px';
   id('track-wrap').style.marginRight = g.width - g.right - 10 + 'px';
 }
-function renderDetails() {
-  fill(id('detail-live'), detail(project, simulation, edge, [...expanded]));
-  for (const key of expanded)
-    fill(id('fees-' + key).firstElementChild, fees(project, simulation, edge, key));
-}
 function renderSplit() {
   const a = project.axis;
   if (id('slider')) {
@@ -199,7 +195,7 @@ function renderSplit() {
     paintGraph();
   }
   fill(id('scenario'), live(project, x, simulation));
-  renderDetails();
+  renderDetails(project, simulation, edge, expanded);
   id('resolved').hidden = true;
   for (const b of document.querySelectorAll('[data-bound]'))
     b.setAttribute('aria-pressed', 'false');
@@ -372,6 +368,27 @@ async function action(key, kind) {
     pendingAction = null;
     id('modal').close();
     fn?.();
+  } else if (key === 'jump') {
+    const model = id('jump-model').value;
+    if (page === 'edit') id('f-' + model + '-label').focus();
+    else {
+      const button = document.querySelector('[data-row="' + model + '"]');
+      if (!expanded.has(model)) button.click();
+      button.focus();
+    }
+  } else if (key === 'sheet') {
+    sheetModal(ref, dirty, (result, edit) => {
+      if (edit) {
+        draft = result.draft;
+        dirty = true;
+        draw(true);
+        id('f-' + draft.rows[0].key + '-label').focus({ preventScroll: true });
+      } else {
+        install(result.project);
+        route('compare');
+        say(t('Table checked. Comparison updated.', '报价表已核对，对比已更新。'));
+      }
+    });
   } else if (key === 'empty') replaceDraft({ kept: '', rows: [rowDraft('model_1')] });
   else if (key === 'sample') replaceDraft(draftOf(usingCard(ref.example, ref)), true);
   else if (key === 'cancel') {
@@ -442,7 +459,10 @@ async function action(key, kind) {
     if (dirty)
       confirmAction(
         t('Open another case?', '打开其他试算？'),
-        t('A successful import will also replace your draft.', '导入成功后会同时替换当前草稿。'),
+        t(
+          'A successful import will also replace your draft.',
+          '导入成功后会同时替换当前草稿。',
+        ),
         t('Choose file', '选择文件'),
         importModal,
       );
@@ -556,7 +576,7 @@ function bind() {
       id('slider')?.focus();
     } else if (d.edge) {
       edge = d.edge;
-      renderDetails();
+      renderDetails(project, simulation, edge, expanded);
       document.querySelector('[data-edge="' + edge + '"]').focus({ preventScroll: true });
     } else if (d.row) {
       const el = id('fees-' + d.row);
@@ -564,14 +584,17 @@ function bind() {
       else expanded.add(d.row);
       el.hidden = !expanded.has(d.row);
       b.setAttribute('aria-expanded', String(!el.hidden));
-      if (!el.hidden) fill(el.firstElementChild, fees(project, simulation, edge, d.row));
+      if (!el.hidden) openFees(project, simulation, edge, d.row);
     } else if (d.remove) {
       const row = draft.rows.find((r) => r.key === d.remove);
       confirmAction(
         t('Remove model?', '移除模型？'),
         t('Remove ', '移除 ') +
           (row.label || displayId(project, row.key)) +
-          t(' from this draft? Check the retained total afterwards.', ' 后，请重新核对保留总量。'),
+          t(
+            ' from this draft? Check the retained total afterwards.',
+            ' 后，请重新核对保留总量。',
+          ),
         t('Remove', '移除'),
         () => {
           draft.rows = draft.rows.filter((r) => r.key !== d.remove);

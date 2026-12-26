@@ -1,6 +1,6 @@
 # API Quote Review
 
-[Compare two quotes](https://wlgljh.github.io/api-quote-review/#en) · [Replay the evidence](https://wlgljh.github.io/api-quote-review/#en/proof) · [Download one offline HTML file](https://github.com/wlgljh/api-quote-review/releases/download/v2.0.0/api-quote-review.html) · [中文说明](GUIDE.zh.md)
+[Compare two quotes](https://wlgljh.github.io/api-quote-review/#en) · [Replay the evidence](https://wlgljh.github.io/api-quote-review/#en/proof) · [Download one offline HTML file](https://github.com/wlgljh/api-quote-review/releases/download/v2.1.0/api-quote-review.html) · [中文说明](GUIDE.zh.md)
 
 A benchmark says the new offer retained **90% of cached tokens**. The same workload can save $0.42 or cost $1.30 more. Which model lost those reads?
 
@@ -15,6 +15,12 @@ A benchmark says the new offer retained **90% of cached tokens**. The same workl
 Use [Inputs](https://wlgljh.github.io/api-quote-review/#en/edit) to compare your own linear USD rates, usage and per-model limits. With three or more models the chart can show a band. A single count may still leave a range. Expand any model to inspect all six charges. Save JSON to reopen, CSV to analyze or print a report.
 
 Use aggregate text counts only. No new hits, cache writes, tools, tiers, credits, tax or request-level rounding. Sample rates and usage are fictional. The page does not upload inputs or autosave. Open the [standalone file](docs/index.html) in a modern browser with Web Crypto. No server or API key is required.
+
+## Already have a spreadsheet?
+
+Open [Inputs](https://wlgljh.github.io/api-quote-review/#en/edit) → **Import table** → **Try example**. Replace the [template](examples/quotes.csv) with one row per model or paste cells including the header. Enter the total number of cached tokens B retained across all models. For the sample, enter `1800000`. Preview the range, then edit the rows or use the comparison. Closing the preview leaves the draft alone.
+
+With six or more models, **Find a model** jumps to the selected input or opens its itemized charges. The example table reproduces the same bounds using the **custom** path. The receipts still refer to the original sample. [Column definitions and host instructions](HOST.md#quote-tables) explain how to run your own table locally.
 
 ## Reproduce
 

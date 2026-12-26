@@ -74,7 +74,9 @@ async function screen(t, lang = 'en', ok = true) {
     $(s).click();
   };
   const key = (s, key) =>
-    $(s).dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    $(s).dispatchEvent(
+      new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
   function change(s, value, type = 'input') {
     assert.ok($(s), s);
     $(s).value = value;
@@ -307,12 +309,207 @@ test('the evidence view exposes the exact pack bytes and the deliberately exclud
   assert.equal($('#unit-status').textContent, '');
 });
 
+test('Chinese table errors select the bad row and closing leaves the existing draft untouched', async (t) => {
+  const { click, change, $, doc, blobs, links } = await screen(t, 'zh/edit');
+  change('#f-small-input', '1480000');
+  click('[data-action="sheet"]');
+  click('#sheet-template');
+  assert.deepEqual(links, ['api-quote-template.csv']);
+  const template = await blobs[0].text();
+  assert.match(template, /^模型,总输入/);
+  change('#sheet-text', template.replace('大模型,,200000', '大模型,,oops'));
+  change('#sheet-kept', '1800000');
+  click('#sheet-check');
+  assert.equal(doc.activeElement, $('#sheet-text'));
+  assert.match($('#sheet-error').textContent, /第 3 行第 3 列/);
+  const table = $('#sheet-text');
+  assert.match(table.value.slice(table.selectionStart, table.selectionEnd), /^大模型/);
+  assert.equal($('#sheet-apply').hidden, true);
+  change('#sheet-text', template);
+  change('#sheet-kept', '90%');
+  click('#sheet-check');
+  assert.equal(doc.activeElement, $('#sheet-kept'));
+  assert.match($('#sheet-error').textContent, /保留/);
+  change('#sheet-kept', '1800000');
+  click('#sheet-check');
+  assert.match($('#sheet-preview').textContent, /3\.48 至 \$5\.20/);
+  assert.match($('#sheet-warning').textContent, /草稿/);
+  click('#modal [data-action="close"]');
+  assert.equal($('#f-small-input').value, '1480000');
+  assert.equal($('#modal').open, false);
+});
+
+test('preview never silently follows a changed table, both the editor and direct comparison work', async (t) => {
+  const { click, change, $, blobs } = await screen(t, 'en/edit');
+  click('[data-action="sheet"]');
+  click('#sheet-example');
+  assert.match($('#sheet-preview').textContent, /2 models/);
+  const template = $('#sheet-text').value;
+  change('#sheet-text', template.replaceAll(',', '\t'));
+  assert.equal($('#sheet-kept').value, '');
+  assert.equal($('#sheet-preview').textContent, '');
+  assert.equal($('#sheet-apply').hidden, true);
+  change('#sheet-kept', '1800000');
+  click('#sheet-check');
+  $('#sheet-kept').value = '2000000';
+  click('#sheet-apply');
+  assert.equal($('#modal').open, true);
+  assert.match($('#sheet-preview').textContent, /B costs less/);
+  click('#sheet-edit');
+  assert.equal($('#f-model_1-basis').value, 'inclusive');
+  assert.equal($('#f-model_2-basis').value, 'fresh');
+  assert.equal($('#f-kept').value, '2000000');
+  click('#apply');
+  assert.equal($('#cost').textContent, '$3.30');
+  click('nav [data-nav="edit"]');
+  click('[data-action="sheet"]');
+  click('#sheet-example');
+  click('#sheet-apply');
+  assert.equal($('#modal').open, false);
+  assert.equal($('#cost').textContent, '$4.34');
+  click('[data-split="48838"]');
+  assert.equal($('#cost').textContent, '$3.9000068');
+  click('[data-action="save"]');
+  click('[data-action="json"]');
+  const saved = JSON.parse(await blobs[0].text());
+  assert.equal(saved.simulation.lost, '48838');
+  assert.equal(saved.labels.model_2, 'Large');
+  assert.equal(saved.input.retained, '1800000');
+});
+
+test('stale reads, invalid UTF-8 or closing the file picker cannot replace later work', async (t) => {
+  const { click, change, $, w } = await screen(t, 'en/edit');
+  click('[data-action="sheet"]');
+  const files = [];
+  Object.defineProperty($('#sheet-file'), 'files', { value: files });
+  const load = (blob) => {
+    files[0] = blob;
+    $('#sheet-file').dispatchEvent(new w.Event('change', { bubbles: true }));
+  };
+  const good = new Blob([text(join(root, 'examples/quotes.csv'))]);
+  load(good);
+  await until(() => $('#sheet-text').value.includes('Small'));
+  change('#sheet-kept', '1800000');
+  click('#sheet-check');
+  assert.match($('#sheet-preview').textContent, /3\.48/);
+  load(new Blob([new Uint8Array([0xff, 0xfe, 65, 0])]));
+  await until(() => $('#sheet-error').textContent.includes('UTF-8'));
+  assert.equal($('#sheet-preview').textContent, '');
+  assert.equal($('#sheet-apply').hidden, true);
+  assert.match($('#sheet-text').value, /Small/);
+  let complete;
+  load({
+    size: 32,
+    arrayBuffer: () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  });
+  assert.equal($('#sheet-check').disabled, true);
+  change('#sheet-text', 'later');
+  complete(await good.arrayBuffer());
+  await pause();
+  assert.equal($('#sheet-text').value, 'later');
+  load({
+    size: 32,
+    arrayBuffer: () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  });
+  click('#modal [data-action="close"]');
+  click('[data-action="sheet"]');
+  complete(await good.arrayBuffer());
+  await pause();
+  assert.equal($('#sheet-text').value, '');
+  assert.equal($('#sheet-kept').value, '');
+});
+
+test('incremental row updates match full renders, including both endpoints and open charges', async (t) => {
+  const { $, click, change, all } = await screen(t, 'en/edit');
+  click('[data-action="sheet"]');
+  const header =
+    'model,total_input,cache_read,output,A_fresh,A_read,A_output,B_fresh,B_read,B_output';
+  const rows = Array.from({ length: 17 }, (_, i) =>
+    ['Model ' + i, 1000000, 1000000, 50000, 1, 0.2, 2, (i + 1) / 100, 0.1, 2].join(','),
+  );
+  change('#sheet-text', [header, ...rows].join('\n'));
+  change('#sheet-kept', '16000000');
+  click('#sheet-check');
+  click('#sheet-apply');
+  for (const i of [1, 4, 15, 16, 17]) click('[data-row="model_' + i + '"]');
+  const state = () => ({
+    costs: all('.cost-table tr:not(.fee-line)').map((r) =>
+      Array.from(r.cells, (c) => c.textContent.trim()),
+    ),
+    fees: all('.fee-line:not([hidden])').map((r) => r.textContent.trim()),
+    choices: $('#allocations').hidden,
+    edge: $('[data-edge][aria-pressed=true]').dataset.edge,
+  });
+  for (const [count, edge] of [
+    ['0', 'high'],
+    ['1', 'low'],
+    ['48838', 'high'],
+    ['999999', 'low'],
+    ['1000000', null],
+    ['2', 'high'],
+  ]) {
+    const node = $('[data-row="model_17"]');
+    change('#exact', count, 'change');
+    assert.equal($('#allocations').hidden, !edge);
+    if (edge) click('[data-edge="' + edge + '"]');
+    assert.equal(node, $('[data-row="model_17"]'));
+    const before = state();
+    assert.equal(before.fees.length, 5);
+    click('nav [data-nav="proof"]');
+    click('nav [data-nav="compare"]');
+    assert.notEqual(node, $('[data-row="model_17"]'));
+    assert.deepEqual(state(), before);
+  }
+  click('[data-row="model_17"]');
+  change('#exact', '12345', 'change');
+  click('[data-row="model_17"]');
+  assert.match($('#fees-model_17').textContent, /987,655/);
+});
+
+test('a long table offers an explicit keyboard jump to a named input and its charges', async (t) => {
+  const { click, change, $, doc } = await screen(t, 'zh/edit');
+  assert.equal($('#jump-model'), null);
+  click('[data-action="sheet"]');
+  const header =
+    'model,total_input,cache_read,output,A_fresh,A_read,A_output,B_fresh,B_read,B_output';
+  const rows = Array.from({ length: 8 }, (_, i) =>
+    ['测试' + i, 1000000, 1000000, 50000, 1, 0.2, 2, (i + 1) / 100, 0.1, 2].join(','),
+  );
+  change('#sheet-text', [header, ...rows].join('\n'));
+  change('#sheet-kept', '3500000');
+  click('#sheet-check');
+  click('#sheet-edit');
+  change('#jump-model', 'model_8', 'change');
+  click('[data-action="jump"]');
+  assert.equal(doc.activeElement, $('#f-model_8-label'));
+  change('#f-model_8-label', '新版 <b>试算</b>');
+  assert.equal($('#jump-name-model_8').textContent, '8 · 新版 <b>试算</b>');
+  assert.equal($('#jump-name-model_8 b'), null);
+  click('#apply');
+  change('#jump-model', 'model_8', 'change');
+  for (let i = 0; i < 2; i++) {
+    click('[data-action="jump"]');
+    assert.equal(doc.activeElement, $('[data-row="model_8"]'));
+    assert.equal($('#fees-model_8').hidden, false);
+    assert.match($('#fees-model_8').textContent, /新版 <b>试算/);
+  }
+});
+
 for (const locale of ['zh', 'en'])
   test(locale + ' landmarks, accessible names and axe DOM checks', async (t) => {
     const { click, w, doc, all } = await screen(t, locale);
     w.eval(axe.source);
-    for (const page of ['compare', 'edit', 'proof', 'save']) {
-      if (page === 'save') {
+    for (const page of ['compare', 'edit', 'sheet', 'proof', 'save']) {
+      if (page === 'sheet') {
+        click('[data-action="sheet"]');
+        click('#sheet-example');
+      } else if (page === 'save') {
         click('[data-nav="compare"]');
         click('[data-action="save"]');
       } else click('[data-nav="' + page + '"]');

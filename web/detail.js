@@ -1,4 +1,18 @@
-import { h, t, icon, money, interval, count, diff, displayId, pct, titles } from './ui.js';
+import {
+  h,
+  t,
+  id,
+  fill,
+  icon,
+  money,
+  interval,
+  count,
+  diff,
+  displayId,
+  pct,
+  titles,
+  jumpToModel,
+} from './ui.js';
 import { pico } from '../src/sweep.mjs';
 import { usd, readRules } from '../src/quote.mjs';
 
@@ -43,12 +57,13 @@ const feeNames = () => ({
 const cell = (label, value, cls = 'num') =>
   h`<td data-label="${label}" class="${cls}">${value}</td>`;
 
-export function itemSection() {
+export function itemSection(p) {
   return h`<section class="detail surface" aria-labelledby="detail-title">
     <div class="between detail-heading">
       <h2 id="detail-title">${t('Check the arithmetic', '核对费用明细')}</h2>
       <button class="link" data-nav="edit">${icon('edit', 16)}${t('Edit inputs', '修改输入')}</button>
     </div>
+    ${jumpToModel(p.input.rows.map(({ model }) => [model, displayId(p, model)]))}
     <div id="detail-live"></div>
     <details class="rules"><summary>${t('What this comparison covers', '适用范围和计算方法')}</summary>
       <div class="prose">
@@ -69,10 +84,8 @@ export function itemSection() {
   </section>`;
 }
 
-export function detail(p, r, edge, open = []) {
+function detail(p, r, edge, open, rows, choices) {
   const w = r[edge];
-  const rows = breakdown(p, w);
-  const choices = r.low.allocation.some((v, i) => v.lost !== r.high.allocation[i].lost);
   const fields = [
     t('Model', '模型'),
     t('Reads on A', 'A 缓存读取'),
@@ -93,12 +106,9 @@ export function detail(p, r, edge, open = []) {
           '按当前试算值计算。展开模型查看计费过程。',
         )
   }</p>
-    ${
-      choices &&
-      h`<div class="segmented" role="group" aria-label="${t('Allocation to display', '显示的分配方案')}">
+    <div id="allocations" class="segmented" role="group" ${!choices && 'hidden'} aria-label="${t('Allocation to display', '显示的分配方案')}">
       ${['low', 'high'].map((v) => h`<button data-edge="${v}" aria-pressed="${String(edge === v)}">${v === 'low' ? t('Lowest B', 'B 最低') : t('Highest B', 'B 最高')}</button>`)}
-    </div>`
-    }
+    </div>
   </div>
   <table class="cost-table">
     <caption class="sr-only">${t('Costs by model and displaced cache tokens', '分模型费用及少命中的缓存 Token 数')}</caption>
@@ -106,10 +116,10 @@ export function detail(p, r, edge, open = []) {
     <tbody>
       ${rows.map(
         ({ name, v, row, gap, key }) => h`<tr>
-        <th scope="row"><button class="link" data-row="${key}" aria-expanded="${String(open.includes(key))}" aria-controls="fees-${key}">${icon('next', 15)}${name}</button></th>
+        <th scope="row"><button class="link" data-row="${key}" aria-expanded="${String(open.has(key))}" aria-controls="fees-${key}">${icon('next', 15)}${name}</button></th>
         ${[count(row.read), count(v.lost), count(v.retained), money(v.aUsd), money(v.bUsd), diff(gap)].map((n, i) => cell(fields[i + 1], n))}
       </tr>
-      <tr class="fee-line" id="fees-${key}" ${!open.includes(key) && 'hidden'}><td colspan="7"></td></tr>`,
+      <tr class="fee-line" data-lost="${v.lost}" id="fees-${key}" ${!open.has(key) && 'hidden'}><td colspan="7"></td></tr>`,
       )}
     </tbody>
     <tfoot><tr><th scope="row">${t('Total', '合计')}</th>${[
@@ -123,8 +133,52 @@ export function detail(p, r, edge, open = []) {
   </table>`;
 }
 
-export function fees(p, r, edge, key) {
-  const { row, name, terms, lossRate } = breakdown(p, r[edge]).find((v) => v.key === key);
+// A new case or language gets a new detail-live root. Within one root, only
+// the allocation can change. Keep the row buttons, focus and open state.
+export function renderDetails(p, r, edge, expanded) {
+  const root = id('detail-live');
+  const witness = r[edge];
+  const choices = r.low.allocation.some((v, i) => v.lost !== r.high.allocation[i].lost);
+  if (!root.firstElementChild) {
+    const rows = breakdown(p, witness);
+    fill(root, detail(p, r, edge, expanded, rows, choices));
+    for (const entry of rows) {
+      if (expanded.has(entry.key)) fill(id('fees-' + entry.key).firstElementChild, fees(entry));
+    }
+    return;
+  }
+  const picker = id('allocations');
+  picker.hidden = !choices;
+  for (const b of picker.querySelectorAll('[data-edge]'))
+    b.setAttribute('aria-pressed', String(b.dataset.edge === edge));
+  const changed = new Set();
+  for (const row of witness.allocation) {
+    const panel = id('fees-' + row.model);
+    if (panel.dataset.lost === row.lost) continue;
+    panel.dataset.lost = row.lost;
+    const cells = panel.previousElementSibling.cells;
+    cells[2].textContent = count(row.lost);
+    cells[3].textContent = count(row.retained);
+    cells[5].textContent = money(row.bUsd);
+    cells[6].textContent = diff(pico(row.bUsd) - pico(row.aUsd));
+    if (expanded.has(row.model)) changed.add(row.model);
+  }
+  if (changed.size) {
+    for (const entry of breakdown(p, witness)) {
+      if (changed.has(entry.key)) fill(id('fees-' + entry.key).firstElementChild, fees(entry));
+    }
+  }
+  const totals = root.querySelector('tfoot tr').cells;
+  totals[5].textContent = money(witness.bUsd);
+  totals[6].textContent = diff(witness.bMinusAUsd);
+}
+
+export function openFees(p, r, edge, key) {
+  const entry = breakdown(p, r[edge]).find((v) => v.key === key);
+  fill(id('fees-' + key).firstElementChild, fees(entry));
+}
+
+function fees({ row, name, terms, lossRate }) {
   return h`<div class="fee-body">
     <p><strong>${name}</strong> · ${t('Input', '输入')} ${count(row.input)} (${basisName(row.basis)}) · ${t('B cost per million lost reads', 'B 每百万个少命中的费用变化')} ${diff(lossRate)}</p>
     <div class="fee-grid">
@@ -221,7 +275,9 @@ export function paper(p, x, simulation, edge) {
     ${
       r.low.bUsd !== r.high.bUsd &&
       h`<p><strong>${t('Loss at each endpoint', '两端的少命中量')}</strong> · ${t('B low / high', 'B 最低 / 最高费用')}  ${rows
-        .map(({ name, key }) => name + '  ' + count(low.get(key)) + ' / ' + count(high.get(key)))
+        .map(
+          ({ name, key }) => name + '  ' + count(low.get(key)) + ' / ' + count(high.get(key)),
+        )
         .join('   ·   ')}</p>`
     }
     <h2>2  ${t('Rates · USD per million tokens', '单价 · 美元 / 百万 Token')}</h2>
@@ -246,6 +302,6 @@ export function paper(p, x, simulation, edge) {
         '已用示例包重放四条 Knolo 查询。按请求计算的命中率已从计费中排除。核验范围不包括用户数据、真实账单或供应商报价。',
       )}</p>
       <div class="pin-line">SHA-256  ${p.pin.sha256}<br>stateRoot  ${p.pin.stateRoot}</div>
-      <p>github.com/wlgljh/api-quote-review  ·  v2.0.0  ·  Apache-2.0</p>
+      <p>github.com/wlgljh/api-quote-review  ·  v2.1.0  ·  Apache-2.0</p>
     </div>`;
 }

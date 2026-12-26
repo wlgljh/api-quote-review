@@ -1,6 +1,6 @@
 # 缓存保留九成，换报价能省钱吗？
 
-[中文试算](https://wlgljh.github.io/api-quote-review/#zh) · [填写自己的报价](https://wlgljh.github.io/api-quote-review/#zh/edit) · [查看凭据](https://wlgljh.github.io/api-quote-review/#zh/proof) · [下载离线单文件](https://github.com/wlgljh/api-quote-review/releases/download/v2.0.0/api-quote-review.html)
+[中文试算](https://wlgljh.github.io/api-quote-review/#zh) · [填写自己的报价](https://wlgljh.github.io/api-quote-review/#zh/edit) · [查看凭据](https://wlgljh.github.io/api-quote-review/#zh/proof) · [下载离线单文件](https://github.com/wlgljh/api-quote-review/releases/download/v2.1.0/api-quote-review.html)
 
 小模型和大模型在 A 上各有 100 万个缓存读取 Token。换到 B 后，合计保留 180 万个。少命中的 20 万个究竟来自哪个模型？汇总表里没有写。**在同样的九成保留率下，B 既可能便宜 0.42 美元，也可能贵 1.30 美元。**
 
@@ -23,6 +23,17 @@
 - 三个以上模型可能出现费用带。即使固定横轴上的数量，其他模型之间仍可能存在多种分配。查看「B 最低」与「B 最高」可分别核对两端的明细。
 - 只考虑普通输入、缓存读取、输出三项线性费用。假定输出量不变且无新增命中。遇到缓存写入、工具、图片、阶梯价、税费、最低消费或逐请求取整等情况，请先单独核对这些项目。
 
+### 已有报价表
+
+1. 打开[用量与单价](https://wlgljh.github.io/api-quote-review/#zh/edit)，点 **导入报价表 → 试用示例**。两行数据会得到和首页相同的区间。关闭窗口可保留原草稿。
+2. 点 **CSV 模板** 下载带中文表头的文件。每个模型独占一行，取不同的别名。按实际口径只填「总输入」或「普通输入」中的一列。缓存读取、输出以及 A 和 B 的六项单价必填，免费填 0。已知少命中量才填上下限。
+3. 将表头和数据一起复制，粘贴进窗口。也可选择 UTF-8 编码的 CSV 或 TSV 文件，最大 1 MiB。输入 B 保留的缓存 Token 合计数，示例为 1800000。点 **预览费用**。如有错误，按提示修改行列，再次预览。
+4. 核对模型数、原缓存读取、少命中量和费用范围。点 **逐行编辑** 可继续修改，点 **采用试算** 可直接看图。重新打开完整报告用 JSON，结果明细 CSV 不能代替输入模板。
+
+从第六个模型起，编辑页和费用明细都会出现 **查找模型**。选中别名后点 **定位**，可直接前往输入框或展开对应模型的费用。
+
+表格导入的报价一律标为自定义数据。命令行输出中的 `model_2` 对应第二个模型，即含表头文件的第 3 行。主机侧不回显模型别名。
+
 ## 保存和复核
 
 页面只在本机计算，不自动保存。无需输入密钥、提示词、订单号或原始账单。刷新或关闭前可点「保存报告」。
@@ -43,6 +54,7 @@ npm test
 npm run verify
 npm run rebuild
 node tools/check-report.mjs --json examples/aggregate.json
+node tools/check-report.mjs --json --retained 1800000 examples/quotes.csv
 ```
 
 使用 Node.js 22 或 24。锁定依赖安装后可以离线运行。把最后一行的文件名替换为导出的 JSON，即可在命令行独立复算。若只需人类可读摘要，去掉 `--json`。

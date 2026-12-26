@@ -1,4 +1,4 @@
-import { h, t, icon, count, pct, id } from './ui.js';
+import { h, t, icon, count, pct, id, jumpToModel } from './ui.js';
 import { integer, readTotal, rateFields, changeBasis } from './edit-model.js';
 
 function field(base, name, title, value, mode = 'numeric', placeholder = '', hint = '') {
@@ -19,7 +19,11 @@ function placeholder(key) {
 }
 function rowEditor(row, i, n) {
   const key = row.key;
-  const titles = [t('Fresh input', '普通输入'), t('Cache read', '缓存读取'), t('Output', '输出')];
+  const titles = [
+    t('Fresh input', '普通输入'),
+    t('Cache read', '缓存读取'),
+    t('Output', '输出'),
+  ];
   const group = t('Model ', '模型 ') + (i + 1);
   return h`<section data-key="${key}" class="surface edit-card" aria-label="${group}">
     <div class="between edit-head"><h2>${group}</h2>
@@ -76,7 +80,8 @@ function rowEditor(row, i, n) {
 function basisNote(row) {
   const v = integer(row.input),
     cached = integer(row.read);
-  if (v === null || cached === null) return t('Use whole token counts.', '请使用整数 Token 数。');
+  if (v === null || cached === null)
+    return t('Use whole token counts.', '请使用整数 Token 数。');
   const fresh = BigInt(v) - (row.basis === 'inclusive' ? BigInt(cached) : 0n);
   if (fresh < 0n) return t('Reads exceed inclusive input.', '缓存读取量超过总输入。');
   return t(
@@ -97,7 +102,8 @@ function basisNote(row) {
 function totalNote(draft) {
   const total = readTotal(draft),
     kept = integer(draft.kept);
-  if (total === null) return t('Complete the cache read counts.', '请先补全各模型的缓存读取量。');
+  if (total === null)
+    return t('Complete the cache read counts.', '请先补全各模型的缓存读取量。');
   const first = t(
     'A recorded ' + count(total) + ' cached tokens.',
     'A 共读取 ' + count(total) + ' 个缓存 Token。',
@@ -128,9 +134,11 @@ export function editor(draft) {
     <div class="editor-layout">
       <div class="stack edit-list">
         <div class="flex wrap-line editor-tools">
+          <button class="btn soft" type="button" data-action="sheet" aria-haspopup="dialog">${icon('grid')}${t('Import table', '导入报价表')}</button>
           <button class="btn soft" type="button" data-action="empty">${icon('file')}${t('Start blank', '新建空白试算')}</button>
           <button class="link" type="button" data-action="sample">${icon('undo', 16)}${t('Load example', '载入示例')}</button>
         </div>
+        ${jumpToModel(draft.rows.map((row) => [row.key, row.label.trim() || placeholder(row.key)]))}
         ${draft.rows.map((row, i) => rowEditor(row, i, draft.rows.length))}
         <button class="btn dashed full" type="button" id="append" data-action="add" ${draft.rows.length >= 128 && 'disabled'}>${icon('add')}${t('Add model', '添加模型')}</button>
       </div>
@@ -200,7 +208,10 @@ export function editField(draft, element) {
         new Map([
           [
             key,
-            t('Check input and reads before converting.', '请先核对输入和缓存读取量，再切换口径。'),
+            t(
+              'Check input and reads before converting.',
+              '请先核对输入和缓存读取量，再切换口径。',
+            ),
           ],
         ]),
       );
@@ -210,6 +221,10 @@ export function editField(draft, element) {
     document.querySelector('label[for="f-' + k + '-input"]').textContent =
       row.basis === 'inclusive' ? t('Total input', '总输入') : t('Fresh input', '普通输入');
   } else row[which] = element.value;
+  if (which === 'label' && id('jump-name-' + k)) {
+    const option = id('jump-name-' + k);
+    option.textContent = option.index + 1 + ' · ' + (row.label.trim() || placeholder(k));
+  }
   if (row) id('basis-' + k).textContent = basisNote(row);
   id('read-total').textContent = totalNote(draft);
 }

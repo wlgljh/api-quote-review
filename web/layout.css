@@ -486,6 +486,23 @@
   }
   .editor-tools button {
     font-size: 14px;
+    padding-inline: 10px;
+  }
+  #sheet-form .dialog-choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #sheet-form .btn {
+    min-width: 0;
+    width: 100%;
+    padding-inline: 6px;
+  }
+  #sheet-check {
+    grid-column: 1 / -1;
+  }
+  #sheet-apply svg {
+    display: none;
   }
   .pair {
     grid-template-columns: minmax(0, 1fr);
@@ -546,6 +563,9 @@
   }
 }
 @media screen and (max-width: 365px) {
+  .editor-tools .btn svg {
+    display: none;
+  }
   .top-actions .btn svg {
     display: none;
   }
