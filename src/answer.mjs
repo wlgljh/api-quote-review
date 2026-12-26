@@ -1,3 +1,5 @@
+import { measurementPlan, measurementAdvice } from './measurement.mjs';
+
 // Compact, deterministic host output. Do not echo arbitrary display names,
 // raw card prose, file paths or a possible split as the overall decision.
 export function hostAnswer(project, reference) {
@@ -16,6 +18,7 @@ export function hostAnswer(project, reference) {
           otherwise: 'recalculate_with_observed_bounds',
         }
       : null;
+  const bestMeasurement = measurementAdvice(measurementPlan(project));
   const receipts = Object.fromEntries(
     Object.entries(reference.cards).map(([key, card]) => [
       key,
@@ -52,6 +55,7 @@ export function hostAnswer(project, reference) {
     bUsd: { minimum: report.low.bUsd, maximum: report.high.bUsd },
     bMinusAUsd: { minimum: report.low.bMinusAUsd, maximum: report.high.bMinusAUsd },
     followUp,
+    ...(bestMeasurement && { bestMeasurement }),
     reference: { pin, receipts },
   };
 }

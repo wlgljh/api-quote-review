@@ -1,0 +1,4 @@
+model,total_input,fresh_input,cache_read,output,A_fresh,A_read,A_output,B_fresh,B_read,B_output,loss_min,loss_max
+Basic,1000000,,1000000,0,2,1,3,2,1,3,,
+Fast,1000000,,1000000,0,5,2,7,6,1,7,,
+Long,1000000,,1000000,0,8,4,12,7,2,12,,

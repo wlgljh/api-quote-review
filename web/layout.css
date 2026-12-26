@@ -499,7 +499,19 @@
     padding-inline: 6px;
   }
   #sheet-check {
-    grid-column: 1 / -1;
+    grid-column: 1 / 3;
+  }
+  #measurement .dialog-choices {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 8px;
+  }
+  #measurement .btn {
+    width: 100%;
+    padding-inline: 5px;
+  }
+  #use-measurement svg {
+    display: none;
   }
   #sheet-apply svg {
     display: none;

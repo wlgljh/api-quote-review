@@ -1,6 +1,6 @@
 # API Quote Review
 
-[Compare two quotes](https://wlgljh.github.io/api-quote-review/#en) · [Replay the evidence](https://wlgljh.github.io/api-quote-review/#en/proof) · [Download one offline HTML file](https://github.com/wlgljh/api-quote-review/releases/download/v2.1.0/api-quote-review.html) · [中文说明](GUIDE.zh.md)
+[Compare two quotes](https://wlgljh.github.io/api-quote-review/#en) · [Replay the evidence](https://wlgljh.github.io/api-quote-review/#en/proof) · [Download one offline HTML file](https://github.com/wlgljh/api-quote-review/releases/download/v2.2.0/api-quote-review.html) · [中文说明](GUIDE.zh.md)
 
 A benchmark says the new offer retained **90% of cached tokens**. The same workload can save $0.42 or cost $1.30 more. Which model lost those reads?
 
@@ -21,6 +21,17 @@ Use aggregate text counts only. No new hits, cache writes, tools, tiers, credits
 Open [Inputs](https://wlgljh.github.io/api-quote-review/#en/edit) → **Import table** → **Try example**. Replace the [template](examples/quotes.csv) with one row per model or paste cells including the header. Enter the total number of cached tokens B retained across all models. For the sample, enter `1800000`. Preview the range, then edit the rows or use the comparison. Closing the preview leaves the draft alone.
 
 With six or more models, **Find a model** jumps to the selected input or opens its itemized charges. The example table reproduces the same bounds using the **custom** path. The receipts still refer to the original sample. [Column definitions and host instructions](HOST.md#quote-tables) explain how to run your own table locally.
+
+## If you can check just one model
+
+Try **[Inputs](https://wlgljh.github.io/api-quote-review/#en/edit) → Import table → Three models → Use table**. A costs $7. B could cost $5 to $9. Which counter would you ask an operator to read?
+
+- **Long**, the chart row, can settle some cases. But a measured zero on Long still permits the full $5 to $9 range.
+- **Basic** always determines the bill here. Fast and Long add the same amount per lost token. Once you know the count for Basic, the split between those two makes no difference.
+
+Click **Enter a measured count or limit**. Choose Basic and enter `600000`. B costs $6.60. Undo and try the same count on Long. Now A costs less in every remaining split. The [three-row CSV](examples/three-models.csv) uses 2,000,000 retained tokens.
+
+The [method](METHOD.md#which-row-to-measure) compares the worst remaining bill width after each possible single-row measurement. A chart cutoff belongs only to its labeled model. The [MCP reply](HOST.md#choosing-a-measurement) keeps those roles separate.
 
 ## Reproduce
 

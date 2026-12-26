@@ -1,7 +1,7 @@
 import { MAX_FILE } from '../src/project.mjs';
 import { h, id, t, icon, count, money, interval, fill, titles } from './ui.js';
 import { modal, download } from './export.js';
-import { exampleTable, readSheet, SheetProblem } from './sheet.js';
+import { exampleTable, threeModelTable, readSheet, SheetProblem } from './sheet.js';
 
 export function sheetModal(reference, dirty, accept) {
   modal(
@@ -13,6 +13,7 @@ export function sheetModal(reference, dirty, accept) {
       )}</p>
       <div class="flex wrap-line sheet-tools">
         <button type="button" class="link" id="sheet-example">${icon('grid', 16)}${t('Try example', '试用示例')}</button>
+        <button type="button" class="link" id="sheet-three">${icon('bar', 16)}${t('Three models', '三模型示例')}</button>
         <button type="button" class="link" id="sheet-template">${icon('download', 16)}${t('CSV template', 'CSV 模板')}</button>
         <button type="button" class="link" id="sheet-choose">${icon('upload', 16)}${t('Choose file', '选择文件')}</button>
         <label for="sheet-file" hidden>${t('CSV or TSV', 'CSV 或 TSV 文件')}</label>
@@ -22,13 +23,13 @@ export function sheetModal(reference, dirty, accept) {
         <label for="sheet-text">${t('Table including headers', '含表头的报价表')}</label>
         <textarea id="sheet-text" wrap="off" rows="4" autocomplete="off" spellcheck="false"
           aria-describedby="sheet-intro sheet-hint sheet-error"
-          placeholder="${t('Paste cells from a spreadsheet or try the example.', '在这里粘贴表格，或点击上方的「试用示例」。')}"></textarea>
+          placeholder="${t('Paste cells here', '在这里粘贴表格')}"></textarea>
         <small id="sheet-hint">${t('CSV or tab-separated · UTF-8 · Up to 1 MiB and 128 models', 'CSV 或制表符分隔 · UTF-8 · 最多 1 MiB、128 个模型')}</small>
       </div>
       <div class="field">
         <label for="sheet-kept">${t('Cached tokens retained by B across all models', 'B 保留的缓存 Token 总数（所有模型合计）')}</label>
         <input class="num" type="text" inputmode="numeric" autocomplete="off" id="sheet-kept"
-          aria-describedby="sheet-error" placeholder="${t('Token count, not a percentage', '请输入数量，不能用百分比')}">
+          aria-describedby="sheet-error" placeholder="${t('Whole token count', '请输入完整数量')}">
       </div>
       <div class="error" id="sheet-error" role="alert"></div>
       <div role="status" aria-live="polite" aria-atomic="true" tabindex="-1" id="sheet-preview"></div>
@@ -70,7 +71,9 @@ export function sheetModal(reference, dirty, accept) {
     check.disabled = false;
     edit.hidden = apply.hidden = id('sheet-warning').hidden = true;
     error.textContent = preview.textContent = '';
-    id('sheet-example').hidden = Boolean(table.value.trim() || kept.value.trim());
+    id('sheet-example').hidden = id('sheet-three').hidden = Boolean(
+      table.value.trim() || kept.value.trim(),
+    );
     table.removeAttribute('aria-invalid');
     kept.removeAttribute('aria-invalid');
   }
@@ -131,12 +134,15 @@ export function sheetModal(reference, dirty, accept) {
   };
   id('sheet-template').onclick = () =>
     download('api-quote-template.csv', '\uFEFF' + exampleTable(), 'text/csv;charset=utf-8');
-  id('sheet-example').onclick = () => {
-    table.value = exampleTable();
-    kept.value = '1800000';
+  function previewExample(text, retained) {
+    if (table.value.trim() || kept.value.trim()) return;
+    table.value = text;
+    kept.value = retained;
     example = true;
     show();
-  };
+  }
+  id('sheet-example').onclick = () => previewExample(exampleTable(), '1800000');
+  id('sheet-three').onclick = () => previewExample(threeModelTable(), '2000000');
   id('sheet-choose').onclick = () => file.click();
   file.onchange = async () => {
     const source = file.files[0];
@@ -153,7 +159,7 @@ export function sheetModal(reference, dirty, accept) {
       table.value = text;
       example = false;
       kept.value = '';
-      id('sheet-example').hidden = Boolean(text.trim());
+      id('sheet-example').hidden = id('sheet-three').hidden = Boolean(text.trim());
       kept.focus();
     } catch {
       if (active())

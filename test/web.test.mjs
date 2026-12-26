@@ -282,7 +282,7 @@ test('a blank one-model project can be priced, exported and opened without a net
   click('[data-action="reset"]');
   click('[data-action="confirm"]');
   click('[data-action="import"]');
-  const files = [{ size: saved.length, text: async () => saved.replace('"1.50"', '"20.00"') }];
+  const files = [new Blob([saved.replace('"1.50"', '"20.00"')])];
   Object.defineProperty($('#load'), 'files', { value: files });
   click('[data-action="open"]');
   await until(() => $('#load-error')?.textContent);
@@ -524,3 +524,157 @@ for (const locale of ['zh', 'en'])
       );
     }
   });
+
+for (const locale of ['zh', 'en'])
+  test(
+    locale + ' measure a different row from the chart, switch, undo and print',
+    async (t) => {
+      const { click, change, $, all, doc, w, printed, blobs } = await screen(
+        t,
+        locale + '/edit',
+      );
+      const zh = locale === 'zh';
+      const first = zh ? '基础' : 'Basic',
+        third = zh ? '长文本' : 'Long';
+      click('[data-action="sheet"]');
+      click('#sheet-three');
+      assert.match($('#sheet-preview').textContent, /5\.00.*9\.00/);
+      assert.equal($('#sheet-kept').value, '2000000');
+      assert.ok($('#sheet-three').hidden && $('#sheet-example').hidden);
+      click('#sheet-apply');
+      assert.ok($('#ask-title').textContent.includes(first));
+      assert.ok($('.answer-axis').textContent.includes(third));
+      assert.match($('.ask-content').textContent, /4\.00/);
+      assert.match($('#knob-label').textContent, new RegExp(third));
+      click('[data-action="save"]');
+      assert.ok($('#short').value.includes(first));
+      click('[data-action="pdf"]');
+      assert.ok(printed[0].includes(first));
+      assert.match(printed[0], /4\.00/);
+      click('[data-bound="high"]');
+      click('[data-action="use-bound"]');
+      assert.equal($('#predicate').value, 'min');
+      assert.equal($('#measure-model').value, 'model_3');
+      assert.equal($('#measured-count').value, '500,001');
+      assert.match($('#measure-gain').textContent, /4\.00/);
+      change('#measure-model', 'model_1', 'change');
+      assert.equal($('#predicate').value, 'exact');
+      assert.equal($('#measured-count').value, '');
+      assert.equal($('#measure-prefill').hidden, true);
+      click('#use-measurement');
+      assert.equal($('#measured-count').getAttribute('aria-invalid'), 'true');
+      change('#measure-model', 'model_2', 'change');
+      assert.equal($('#measure-error').textContent, '');
+      assert.ok(!$('#measured-count').hasAttribute('aria-invalid'));
+      click('#modal [data-action="close"]');
+      click('[data-action="measure"]');
+      assert.equal(doc.activeElement, $('#measure-model'));
+      assert.equal($('#measure-model').value, 'model_1');
+      assert.equal($('#measured-count').value, '');
+      assert.equal(all('#measure-model option').length, 3);
+      for (const f of all('#measurement input,#measurement select')) assert.ok(f.labels.length);
+      w.eval(axe.source);
+      const a11y = await w.axe.run(doc, { rules: { 'color-contrast': { enabled: false } } });
+      assert.deepEqual(
+        Array.from(a11y.violations, (v) => v.id),
+        [],
+      );
+      change('#measured-count', '600,000');
+      click('#use-measurement');
+      assert.equal($('#modal').open, false);
+      assert.match($('.intro').textContent, /6\.60/);
+      assert.ok($('.case-note').textContent.includes(first));
+      assert.match($('.case-note').textContent, /600,000/);
+      assert.equal($('[data-action="measure"]'), null);
+      click('[data-action="save"]');
+      click('[data-action="json"]');
+      const saved = JSON.parse(await blobs.at(-1).text());
+      assert.equal(saved.input.rows[0].lostAtLeast, '600000');
+      assert.equal(saved.input.rows[0].lostAtMost, '600000');
+      assert.equal(saved.input.rows[2].lostAtLeast, undefined);
+      click('#modal [data-action="close"]');
+      click('[data-action="undo"]');
+      assert.equal($('#exact').value, '500,001');
+      assert.ok($('#ask-title').textContent.includes(first));
+      assert.match($('.intro').textContent, /5\.00.*9\.00/);
+      click('[data-action="measure"]');
+      change('#measure-model', 'model_3', 'change');
+      change('#measured-count', '0');
+      click('#use-measurement');
+      assert.match($('.intro').textContent, /5\.00.*9\.00/);
+      assert.ok($('.case-note').textContent.includes(third));
+    },
+  );
+
+test('a table with bounds gives each selector its own feasible interval, including a partial gain', async (t) => {
+  const { click, change, $ } = await screen(t, 'en/edit');
+  click('[data-action="sheet"]');
+  const header =
+    'model,total_input,cache_read,output,A_fresh,A_read,A_output,B_fresh,B_read,B_output,loss_min,loss_max';
+  const body = [
+    'Narrow,10,10,0,4,2,1,1,0,1,2,5',
+    'Middle,10,10,0,4,2,1,4,0,1,0,10',
+    'Wide,10,10,0,4,2,1,10,0,1,1,8',
+  ];
+  change('#sheet-text', [header, ...body].join('\n'));
+  change('#sheet-kept', '20');
+  click('#sheet-check');
+  click('#sheet-apply');
+  assert.match($('#ask-title').textContent, /Wide/);
+  assert.match($('.ask .muted').textContent, /at most/);
+  click('[data-action="measure"]');
+  assert.equal($('#measure-model').value, 'model_3');
+  assert.match($('#measure-info').textContent, /1 – 8/);
+  change('#measure-model', 'model_1', 'change');
+  assert.match($('#measure-info').textContent, /2 – 5/);
+  change('#measured-count', '1');
+  click('#use-measurement');
+  assert.ok($('#measure-error').textContent);
+  change('#measured-count', '3');
+  change('#predicate', 'min', 'change');
+  click('#use-measurement');
+  assert.match($('.case-note').textContent, /Narrow.*≥ 3/);
+  click('[data-action="measure"]');
+  change('#measure-model', 'model_1', 'change');
+  assert.match($('#measure-info').textContent, /3 – 5/);
+});
+
+test('JSON import explains duplicate fields, refuses malformed UTF-8 and retains the comparison', async (t) => {
+  const { click, $ } = await screen(t, 'zh');
+  const raw = text(join(root, 'examples/aggregate.json'));
+  const files = [new Blob([raw.replace('"retained"', '"retained":"0","retained"')])];
+  click('[data-action="import"]');
+  Object.defineProperty($('#load'), 'files', { value: files });
+  click('[data-action="open"]');
+  await until(() => $('#load-error').textContent.includes('重复'));
+  assert.equal($('#cost').textContent, '$4.34');
+  files[0] = new Blob([new Uint8Array([0x80]), raw]);
+  click('[data-action="open"]');
+  await until(() => $('#load-error').textContent.includes('UTF-8'));
+  assert.equal($('#cost').textContent, '$4.34');
+  files[0] = new Blob([raw]);
+  click('[data-action="open"]');
+  await until(() => !$('#modal').open);
+  assert.equal($('#cost').textContent, '$4.34');
+});
+
+test('measuring the cheaper row can settle the original comparison without a manual subtraction', async (t) => {
+  const { click, change, $, doc } = await screen(t, 'en');
+  click('[data-action="measure"]');
+  assert.equal(doc.activeElement, $('#measured-count'));
+  assert.equal($('#measured-count').value, '');
+  assert.equal($('#measure-model').value, 'large');
+  change('#measure-model', 'small', 'change');
+  change('#predicate', 'min', 'change');
+  change('#measured-count', '151,163');
+  click('#use-measurement');
+  assert.match($('h1').textContent, /B costs less/);
+  assert.match($('.case-note').textContent, /Small.*151,163/);
+  click('[data-action="undo"]');
+  click('[data-bound="high"]');
+  click('[data-action="use-bound"]');
+  assert.equal($('#measure-model').value, 'large');
+  assert.equal($('#measured-count').value, '48,838');
+  change('#predicate', 'max', 'change');
+  assert.equal($('#measured-count').value, '');
+});

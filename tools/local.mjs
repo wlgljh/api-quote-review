@@ -7,12 +7,14 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strict as assert } from 'node:assert';
+import { uniqueJson } from '../src/unique-json.mjs';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 const bin = (pkg, file) => join(root, 'node_modules', '@knolo', pkg, 'bin', file + '.mjs');
 export const files = ['allocation', 'meter', 'requests', 'tariff'];
 export const text = (path) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
-export const json = (path) => JSON.parse(text(path));
+export const json = (path) =>
+  uniqueJson(new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(path)));
 export const save = (path, value) =>
   writeFileSync(path, JSON.stringify(value, null, 2) + '\n', { flag: 'wx' });
 export const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');

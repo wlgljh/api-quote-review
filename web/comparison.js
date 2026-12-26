@@ -1,4 +1,6 @@
 import { review } from '../src/quote.mjs';
+import { measurementPlan } from '../src/measurement.mjs';
+import { guidance } from './measurement.js';
 import { pico, constrain } from '../src/sweep.mjs';
 import { center } from '../src/project.mjs';
 import {
@@ -230,7 +232,10 @@ export function decisions(p) {
         'Did ' + label + ' lose at least ' + count(a.firstA) + ' tokens?',
         label + '是否少命中了至少 ' + count(a.firstA) + ' 个 Token？',
       )
-    : t('How many cached tokens did ' + label + ' lose?', label + ' 少命中了多少个缓存 Token？');
+    : t(
+        'How many cached tokens did ' + label + ' lose?',
+        label + ' 少命中了多少个缓存 Token？',
+      );
   let hint = simple
     ? t(
         'Test the two adjacent counts. The buttons show the exact cost at each boundary.',
@@ -274,6 +279,12 @@ export function decisions(p) {
               '。',
           );
   }
+  const plan = measurementPlan(p);
+  if (plan) {
+    const note = guidance(p, plan);
+    question = note.title;
+    hint = note.text;
+  }
   return h`<section class="ask surface" aria-labelledby="ask-title">
     <div class="ask-content">
       <div class="tile-icon">${icon(split ? 'lens' : 'check', 22)}</div>
@@ -284,7 +295,7 @@ export function decisions(p) {
     </div>
     ${
       split && !impossible
-        ? h`<div class="answers">${buttons.map(
+        ? h`<div class="answers">${plan && h`<span class="answer-axis">${t('Chart cutoffs for ' + label, '图中「' + label + '」的临界条件')}</span>`}${buttons.map(
             ([
               x,
               sign,
@@ -298,43 +309,6 @@ export function decisions(p) {
     }
     <div id="resolved" hidden></div>
   </section>`;
-}
-
-export function measurementFields(p, x, selected = 'exact') {
-  const { model, left, right } = p.axis;
-  const label = displayId(p, model);
-  return h`<form id="measurement" novalidate>
-    <p>${t(
-      'How many previously cached tokens did ' +
-        label +
-        ' lose on B? Use a measured token count, not a request hit rate.',
-      label + '在 B 上少命中了多少个原本命中的缓存 Token？请按 Token 填写，不能用请求命中率代替。',
-    )}</p>
-    <div class="field">
-      <label for="predicate">${t('What do you know?', '已知条件')}</label>
-      <select id="predicate">${[
-        ['exact', t('Exactly', '恰好等于')],
-        ['max', t('At most', '最多')],
-        ['min', t('At least', '至少')],
-      ].map(
-        ([k, v]) => h`<option value="${k}" ${selected === k && 'selected'}>${v}</option>`,
-      )}</select>
-    </div>
-    <div class="field">
-      <label for="measured-count">${t('Lost tokens', '少命中数量')}</label>
-      <input id="measured-count" class="num" type="text" inputmode="numeric" value="${count(x)}" autocomplete="off" aria-describedby="measure-info measure-error">
-      <small id="measure-info">${t('Feasible range', '可行范围')}   ${count(left)} – ${count(right)}</small>
-      <span class="error" id="measure-error" role="alert"></span>
-    </div>
-    <p class="muted">${t(
-      'Prefilled from the simulation. Check it against your source before applying. This changes the case in memory. You can undo it.',
-      '已预填当前模拟值。请先对照数据来源确认，再更新试算。这项修改保留在内存中，可以撤销。',
-    )}</p>
-    <div class="dialog-choices">
-      <button type="button" data-action="close" class="btn soft">${t('Cancel', '取消')}</button>
-      <button type="submit" id="use-measurement" class="btn primary">${t('Apply & recalculate', '应用并重算')}${icon('arrow', 16)}</button>
-    </div>
-  </form>`;
 }
 
 export function explainBound(p, side, x) {

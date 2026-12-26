@@ -1,4 +1,6 @@
 import { sweep, constrain } from './sweep.mjs';
+import { measurementChoices } from './measurement.mjs';
+import { uniqueJson } from './unique-json.mjs';
 
 export const SCHEMA = 'api-quote-review/v1';
 export const MAX_FILE = 1024 * 1024;
@@ -77,11 +79,18 @@ export function usingCard(input, proof) {
 
 export const center = (axis) => (axis.left + axis.right) / 2n;
 
+export function measurementTarget(project, model) {
+  if (model === project.axis.model || model === undefined) return project.axis;
+  const row = measurementChoices(project)?.choices.find((r) => r.model === model);
+  requireThat(row, 'Unknown measurement row');
+  return row;
+}
+
 // Add one measurement without assuming a complete allocation. The feasible
 // endpoints already include all constraints from the other rows.
-export function measured(project, kind, n, proof) {
-  const { axis, input, labels, terms } = project;
-  const { model, left, right } = axis;
+export function measured(project, kind, n, proof, target) {
+  const { input, labels, terms } = project;
+  const { model, left, right } = measurementTarget(project, target);
   requireThat(['min', 'max', 'exact'].includes(kind), 'Unknown measurement');
   requireThat(typeof n === 'bigint' && n >= left && n <= right, 'Infeasible measurement');
   const lo = kind === 'max' ? left : n;
@@ -111,7 +120,7 @@ export function openProject(raw, proof) {
     typeof raw === 'string' && new TextEncoder().encode(raw).length <= MAX_FILE,
     'File size',
   );
-  const obj = JSON.parse(raw.replace(/^\uFEFF/, ''));
+  const obj = uniqueJson(raw.replace(/^\uFEFF/, ''));
   requireThat(record(obj), 'Expected a JSON object');
   if (!Object.hasOwn(obj, 'schema')) {
     const project = usingCard(obj, proof);

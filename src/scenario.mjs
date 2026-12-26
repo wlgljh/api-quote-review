@@ -33,6 +33,7 @@ function summary(project, answer) {
     if (!row) throw Error('row');
     result.followUp = { row, ...bounds };
   }
+  if (answer.bestMeasurement) result.bestMeasurement = answer.bestMeasurement;
   return result;
 }
 

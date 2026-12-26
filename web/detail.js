@@ -1,3 +1,5 @@
+import { measurementPlan } from '../src/measurement.mjs';
+import { guidance } from './measurement.js';
 import {
   h,
   t,
@@ -196,6 +198,11 @@ function fees({ row, name, terms, lossRate }) {
 export function nextText(p) {
   const a = p.axis;
   if (a.report.result !== 'NEED_SPLIT') return titles()[a.report.result];
+  const plan = measurementPlan(p);
+  if (plan) {
+    const { title, text } = guidance(p, plan);
+    return title + t(' ', '。') + text;
+  }
   const questions = [];
   if (a.lastB !== null) questions.push('≤ ' + count(a.lastB) + ' → ' + titles().B_CHEAPER);
   if (a.report.next?.equal)
@@ -302,6 +309,6 @@ export function paper(p, x, simulation, edge) {
         '已用示例包重放四条 Knolo 查询。按请求计算的命中率已从计费中排除。核验范围不包括用户数据、真实账单或供应商报价。',
       )}</p>
       <div class="pin-line">SHA-256  ${p.pin.sha256}<br>stateRoot  ${p.pin.stateRoot}</div>
-      <p>github.com/wlgljh/api-quote-review  ·  v2.1.0  ·  Apache-2.0</p>
+      <p>github.com/wlgljh/api-quote-review  ·  v2.2.0  ·  Apache-2.0</p>
     </div>`;
 }

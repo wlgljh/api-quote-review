@@ -341,3 +341,25 @@ test('every charge line adds up, signed differences survive CSV, and formulas in
   assert.equal(raw.trim().split(/\r\n/).length, 3);
   assert.match(summary(p, 48837n, r), /0\.0000018/);
 });
+
+test('JSON rejects repeated fields even if one spelling is escaped or the values agree', () => {
+  const raw = JSON.stringify(sample.input);
+  for (const corrupt of [
+    raw.replace('"retained":', '"retained":"0","retained":'),
+    raw.replace('"read":', '"re\\u0061d" \r\n \t : "0", "read":'),
+    saved().replace('"prices":', '"prices":null,"prices":'),
+    saved().replace('"output":', '"output":"50000","output":'),
+    saved().replace('"lost":', '"lost":"48837","lost":'),
+  ]) {
+    // Ordinary parsing would have silently accepted all five.
+    assert.ok(openProject(JSON.stringify(JSON.parse(corrupt)), proof));
+    assert.throws(() => openProject(corrupt, proof), /Duplicate JSON key/);
+  }
+  const tricky = 'literal "model": {} \\\\ \\u0041 , "model": 🍏';
+  const renamed = projectOf(sample.input, sample.terms.tariff.models, { small: tricky }, proof);
+  const { project } = openProject(
+    '\uFEFF' + JSON.stringify(JSON.parse(saved(renamed)), null, 2),
+    proof,
+  );
+  assert.equal(project.labels.small, tricky);
+});

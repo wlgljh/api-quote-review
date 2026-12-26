@@ -274,3 +274,24 @@ test('row 128 accepts a full 24-digit coordinate as a string with no rounding', 
   assert.equal(value.rows, 128);
   assert.throws(() => read([condition(128, '9'.repeat(23))]));
 });
+
+test('MCP distinguishes the suggested measurement from sufficient chart thresholds', () =>
+  workspace(({ opts }) =>
+    launch(
+      opts,
+      ['--retained', '2000000', join(root, 'examples/three-models.csv')],
+      async (read) => {
+        const first = await read();
+        assert.equal(first.asLoaded.followUp.row, 3);
+        assert.equal(first.asLoaded.bestMeasurement.row, 1);
+        assert.equal(first.asLoaded.bestMeasurement.worstRemainingWidthUsd, '0.00');
+        assert.doesNotMatch(JSON.stringify(first.asLoaded), /Basic|Fast|Long|model_[123]/);
+        const right = await read([condition(1, 600000)]);
+        assert.equal(right.whatIf.decision, 'B_CHEAPER');
+        assert.equal(right.whatIf.bestMeasurement, undefined);
+        const other = await read([condition(3, 600000)]);
+        assert.equal(other.whatIf.decision, 'A_CHEAPER');
+        assert.deepEqual(await read(), first);
+      },
+    ),
+  ));

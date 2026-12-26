@@ -37,6 +37,16 @@ export function exampleTable() {
   );
 }
 
+export function threeModelTable() {
+  return [
+    headers.map(title).join(','),
+    t('Basic', '基础') + ',1000000,,1000000,0,2,1,3,2,1,3,,',
+    t('Fast', '快速') + ',1000000,,1000000,0,5,2,7,6,1,7,,',
+    t('Long', '长文本') + ',1000000,,1000000,0,8,4,12,7,2,12,,',
+    '',
+  ].join('\r\n');
+}
+
 // Only fixed messages and coordinates may reach the terminal. Never include
 // the contents of a cell, an unknown header, a file path or a model alias.
 export class SheetProblem extends Error {

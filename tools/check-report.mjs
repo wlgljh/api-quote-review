@@ -15,6 +15,15 @@ async function main() {
   console.log('Reference pack and four query replays OK');
   console.log(project.original ? 'Original example' : 'User inputs · arithmetic only');
   console.log('A USD', r.aUsd, '· B USD', r.low.bUsd, 'to', r.high.bUsd, '·', r.result);
+  const { bestMeasurement } = hostAnswer(project, reference);
+  if (bestMeasurement) {
+    console.log(
+      'Measure exact lost cached input tokens on row',
+      bestMeasurement.row,
+      '· Worst remaining B width USD',
+      bestMeasurement.worstRemainingWidthUsd,
+    );
+  }
   console.log(
     'Simulation',
     project.axis.model,

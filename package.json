@@ -1,6 +1,6 @@
 {
   "name": "api-quote-review",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Bound the cost of replaying a workload from aggregate cache evidence. Includes a pinned Knolo policy pack and an offline receipt replay.",
   "private": true,
   "license": "Apache-2.0",

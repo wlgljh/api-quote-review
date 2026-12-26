@@ -38,6 +38,27 @@ Use `exactly`, `at_least` or `at_most`. Put **all** assumptions for one scenario
 
 The tool accepts no paths. It omits model identifiers, display names, individual prices and the full allocation. Dollar ranges and token bounds still reveal information. A host can send results to a remote model. Use the offline page or CLI when that is inappropriate.
 
+## Choosing a measurement
+
+If at least three counts are still free and the decision is `NEED_SPLIT`, look for `bestMeasurement`. Use its **one-based data row** for an exact observation, excluding headers. The CLI and MCP tool use the same row order. In the MCP reply, look inside `asLoaded` or `whatIf` for the corresponding advice. Each advice object applies to its own assumptions.
+
+```sh
+node tools/check-report.mjs --json --retained 2000000 examples/three-models.csv
+node tools/quote-mcp.mjs --config --retained 2000000 examples/three-models.csv
+```
+
+In [this table](examples/three-models.csv), `bestMeasurement.row` is 1. The current width is USD 4.00. The worst remaining width is USD 0.00. **Any exact reading on row 1 fixes the bill**. This follows from the [width calculation](METHOD.md#which-row-to-measure). The guaranteed reduction can be zero for other workloads. It does not describe a saving or a probability.
+
+The chart uses row 3. The MCP tool's `followUp.row` and CLI's `followUp.model` identify the row for the sufficient thresholds. Always keep those thresholds with that row.
+
+| Condition on this table | Conditional answer | Conditional B, USD |
+| --- | --- | --- |
+| Row 1 loses exactly 600,000 | B_CHEAPER | 6.60 |
+| Row 3 loses exactly 600,000 | A_CHEAPER | 7.40 to 9.00 |
+| Row 3 loses exactly 0 | NEED_SPLIT | 5.00 to 9.00 |
+
+For example, call `review_api_quote` with `{"ifLost":[{"row":1,"relation":"exactly","lostCachedInputTokens":"600000"}]}`. This leaves the original answer unchanged. When just two rows are free, either exact count fixes both and the reply omits `bestMeasurement`.
+
 ## Quote tables
 
 Use a local UTF-8 CSV or tab-separated file up to 1 MiB. The extra argument is an observed count of cached input tokens retained across all rows. Do not derive it from the fraction of requests with a cache hit.

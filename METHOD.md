@@ -23,7 +23,7 @@ Use JSON with unique keys. Give one row per model in the observed workload. The 
 - `unit` must be `cached_input_tokens`. `retained` counts the original cached tokens B still serves as reads. It is an exact count over all rows.
 - Each row needs `model`, `basis`, `input`, `read` and `output`. The basis is `inclusive` when input contains reads or `fresh` when it excludes them. `read` is the original cached input on A.
 - Optional `lostAtLeast` and `lostAtMost` are inclusive limits on the number of displaced reads for that row. They default to zero and the original read count. Use equal bounds for an exact observation.
-- Token counts are canonical nonnegative decimal strings of up to 24 digits. The input is a prior summary. De-duplicate raw events upstream. Provide well-formed UTF-8 JSON from a trusted source. Standard JSON parsing cannot diagnose repeated keys after parsing.
+- Token counts are canonical nonnegative decimal strings of up to 24 digits. The input is a prior summary. De-duplicate raw events upstream. Provide well-formed UTF-8 JSON from a trusted source. The report importer and local host reject repeated keys in an object, including equivalent escaped spellings.
 - A and B replay the same workload. Outputs stay fixed, B may lose hits and cannot gain new ones. No cache writes, requests billed by count, provider-specific tiers, discounts, minimums or billing-period rounding. Extra row fields and inconsistent totals stop the calculation.
 
 Rates are nonnegative USD strings per million tokens with up to nine digits before the point and six after. Internally a rate in microdollars per million times a token count gives trillionths of a dollar. Integer comparison happens before display rounding. No fractional token allocation is allowed.
@@ -46,6 +46,17 @@ The last integer with the **upper** bill strictly below A is sufficient for B up
 
 The endpoint calculation costs O(n log n). Building the plot takes O(n² + n log U) time for n models and a selected interval of width U, with O(n) stored vertices. Inputs are limited to 128 models. The cost does not grow linearly with the number of tokens.
 
+## Which row to measure
+
+With a known total and only two free rows, either exact count fixes both. With three or more free rows, the chart axis and the most useful counter can differ. For an undecided comparison the [planner](src/measurement.mjs) asks which **single exact reading minimizes the widest possible remaining range in B's bill**. It assumes no probabilities or measurement costs. It does not optimize expected savings or the probability of deciding the winner.
+
+1. Satisfy all floors. Let S be the remaining losses and c the spare capacity of the row to check. Other rows together can absorb C. Their eventual total t ranges over every integer in `[max(0, S − c), min(S, C)]`.
+2. For fixed t, the measured row has a known cost, common to both bounds. Let F(t) be the cheapest cost of placing t losses in the other rows. The dearest placement costs F(C) − F(C − t), by exchanging filled and unused capacity. So the width is `F(C) − F(C − t) − F(t)`.
+3. Adding one loss to F uses the next cheapest slot. These increments never decrease, even with negative marginal rates. The width is symmetric about C/2 and is nondecreasing up to the middle. Thus clamping ⌊C/2⌋ to the feasible integer range gives a maximum. Either middle integer works for odd C when both are feasible.
+4. Compute that width for every candidate and take the minimum. Break ties by preferring the chart row, then file order. Two sorted lists shared by all candidates give O(n²) time and O(n) extra space. The number of operations is independent of the token count.
+
+For the [three-row example](examples/three-models.csv), B starts at $4 with every hit retained. One million reads are lost. Each million costs an extra $1 on Basic and $5 on Fast or Long. If x is the count on Basic then `B(x) = 9 − 4x/1,000,000`. The other two rows have no influence on the total once x is known. At 500,000 the offers tie. The chart remains on Long to keep its monotone thresholds, and the recommendation points to Basic.
+
 ## Saved case format
 
 [The project module](src/project.mjs) accepts a bare input using the reference tariffs or an `api-quote-review/v1` export of at most 1 MiB. The latter contains the reference `pin`, `input`, a pair of `prices` per model, optional display names in `labels`, the complete `report` and a `simulation`. Its `edge` names the selected lower or upper witness. Import recomputes both reports and checks the entire structure before replacing the current case. A saved report is an editable calculation record. Someone who changes inputs and recomputes the results can produce a different, internally consistent report.
@@ -57,3 +68,5 @@ The reference meter and allocation rules continue to apply when a user replaces 
 [One test](test/quote.test.mjs) bills every one of the 200,001 splits directly at the integer cent-per-million rates. It counts 48,838 splits favoring B and 151,163 favoring A. These counts describe possible allocations. They say nothing about how likely any split is.
 
 [A second oracle](test/oracle.test.mjs) enumerates 3,000 allocations grouped into 1,944 feasible problems with three models. It checks the lower and upper amounts, the actual witness splits, each conditional endpoint, the chart segments and the threshold decisions for positive, tied and mixed marginal costs. This is a bounded test in addition to the exchange argument.
+
+[The measurement oracle](test/measurement.test.mjs) visits 43,572 allocations grouped into 3,144 three-, four- and five-model cases. For the 1,883 undecided cases with at least three free rows it groups the bills by exact reading on each row. All 21,873 groups contribute to the worst widths checked against the suggestion. A separate fixture has a 24-digit count and an interior marginal rate that beats both extremes.

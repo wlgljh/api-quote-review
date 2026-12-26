@@ -1,6 +1,13 @@
 import { verifyExample, rejectRequests } from './proof.js';
 import { clamp } from '../src/sweep.mjs';
-import { usingCard, center, openProject, MAX_FILE, measured } from '../src/project.mjs';
+import {
+  usingCard,
+  center,
+  openProject,
+  MAX_FILE,
+  measured,
+  measurementTarget,
+} from '../src/project.mjs';
 import {
   h,
   id,
@@ -26,8 +33,8 @@ import {
   decisions,
   explainBound,
   premium,
-  measurementFields,
 } from './comparison.js';
+import { openMeasurement } from './measurement.js';
 import { itemSection, renderDetails, openFees, paper } from './detail.js';
 import { inspect, evidencePrompt } from './evidence.js';
 import { draftOf, add, validate, integer, readTotal, rowDraft } from './edit-model.js';
@@ -113,7 +120,7 @@ function chrome() {
     id('footer'),
     h`<div class="wrap foot-inner">
     <p>${icon('lock', 15)}${t('Local calculation · No uploads or autosave', '本机计算 · 不上传，不自动保存')}</p>
-    <div class="flex wrap-line">${external(repo, 'GitHub')}${external(repo + '/blob/main/LICENSE', 'Apache-2.0')} <span>v2.1.0</span></div>
+    <div class="flex wrap-line">${external(repo, 'GitHub')}${external(repo + '/blob/main/LICENSE', 'Apache-2.0')} <span>v2.2.0</span></div>
   </div>`,
   );
 }
@@ -265,29 +272,35 @@ async function loadFile() {
     return;
   }
   try {
-    const raw = await file.text();
+    const raw = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
     if (!id('modal').open || id('load') !== input || input.files[0] !== file) return;
     const imported = openProject(raw, ref);
     install(imported.project, imported.x, imported.edge);
     route('compare');
     say(t('Recalculated and opened.', '复算成功，已打开。'));
   } catch (e) {
+    if (!id('modal').open || id('load') !== input || input.files[0] !== file) return;
     err.textContent =
-      e.message === 'Saved report differs'
+      e.message === 'Duplicate JSON key'
         ? t(
-            'The saved results differ from the fresh calculation. The current case is unchanged.',
-            '存储结果和重新计算的结果不一致，已保留原试算。',
+            'A JSON field appears twice in one object. Keep one value per field and try again. Your current comparison is unchanged.',
+            '同一对象里有重复的 JSON 字段。请只保留一份再导入。当前试算已保留。',
           )
-        : t(
-            'Cannot read this case. Use an exported report or a sample input with matching model IDs, token counts and limits. Your current case is unchanged.',
-            '无法读取。请使用本工具导出的报告或符合示例格式的用量文件，核对模型、数量和上下限。已保留原试算。',
-          );
+        : e.message === 'Saved report differs'
+          ? t(
+              'The saved results differ from the fresh calculation. The current case is unchanged.',
+              '存储结果和重新计算的结果不一致，已保留原试算。',
+            )
+          : t(
+              'Cannot read this case. Use a UTF-8 exported report or a sample input with matching model IDs, token counts and limits. Your current case is unchanged.',
+              '无法读取。请使用 UTF-8 编码的导出报告或符合示例格式的用量文件，核对模型、数量和上下限。已保留原试算。',
+            );
   }
 }
 
 function lastMeasurement() {
-  const { p, kind, n } = prior.at(-1);
-  const label = displayId(p, p.axis.model);
+  const { p, kind, n, model } = prior.at(-1);
+  const label = displayId(p, model);
   const sign = { min: '≥', max: '≤', exact: '=' }[kind];
   return (
     t('Additional assumption · lost on ' + label, '已加入试算条件 · ' + label + '少命中量') +
@@ -302,7 +315,7 @@ function applyMeasurement() {
   const field = id('measured-count'),
     kind = id('predicate').value;
   const clean = integer(field.value),
-    { left, right } = project.axis;
+    { model, left, right } = measurementTarget(project, id('measure-model')?.value);
   const n = clean === null ? null : BigInt(clean);
   let problem = '';
   if (n === null || n < left || n > right)
@@ -318,8 +331,8 @@ function applyMeasurement() {
     field.focus();
     return;
   }
-  const next = measured(project, kind, n, ref);
-  prior.push({ p: project, x, edge, kind, n });
+  const next = measured(project, kind, n, ref, model);
+  prior.push({ p: project, x, edge, kind, n, model });
   if (prior.length > 128) prior.shift();
   install(next, center(next.axis), 'low', true);
   draw(true);
@@ -359,9 +372,7 @@ async function action(key, kind) {
         id('exact').focus();
         return;
       }
-      modal(t('Narrow the range', '缩小费用范围'), measurementFields(project, x, kind));
-      id('measured-count').focus();
-      id('measured-count').select();
+      openMeasurement(project, x, kind, modal);
     }
   } else if (key === 'confirm') {
     const fn = pendingAction;

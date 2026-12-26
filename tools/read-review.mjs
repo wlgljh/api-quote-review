@@ -44,6 +44,7 @@ export function diagnostic(e, usage) {
   const messages = new Map([
     ['usage', usage],
     ['size', 'Expected a local file up to 1 MiB.'],
+    ['Duplicate JSON key', 'Duplicate JSON field. Keep one value per field in each object.'],
     ['Saved report differs', 'Saved results disagree with the calculation.'],
     ['Wrong version or pin', 'Report version or pack pin does not match.'],
   ]);

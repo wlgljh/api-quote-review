@@ -856,6 +856,13 @@ nav,
   flex-wrap: wrap;
   max-width: 420px;
 }
+.answer-axis {
+  flex: 1 0 100%;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--deep);
+  overflow-wrap: anywhere;
+}
 .answer {
   display: flex;
   flex-direction: column;

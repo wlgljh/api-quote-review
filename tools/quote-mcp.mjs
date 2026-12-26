@@ -37,14 +37,15 @@ const diagnostics = new Map([
 ]);
 
 function serverFor(review) {
-  const server = new McpServer({ name: 'api-quote-review', version: '1.0.0' });
+  const server = new McpServer({ name: 'api-quote-review', version: '1.1.0' });
   server.registerTool(
     'review_api_quote',
     {
       title: 'Compare API quotes under cache loss',
       description: [
         'Call with {} first. Returns exact USD ranges for one operator-selected local file.',
-        'Only asLoaded describes that file. For NEED_SPLIT ask which lost-token count applies to followUp.row.',
+        'Only asLoaded describes the file. For NEED_SPLIT ask for the exact lost-token count on bestMeasurement.row if present, otherwise followUp.row.',
+        'bestMeasurement minimizes worst-case remaining bill width. Use followUp thresholds only on followUp.row, which can differ.',
         'Use ifLost only for conditional estimates. Repeat all conditions each call. A threshold is not an observation.',
         'Knolo receipts bind rules and fictional reference rates only. Usage and actual vendor prices are unverified.',
       ].join(' '),
