@@ -1,6 +1,6 @@
 # 缓存保留九成，换报价能省钱吗？
 
-[中文试算](https://wlgljh.github.io/api-quote-review/#zh) · [填写自己的报价](https://wlgljh.github.io/api-quote-review/#zh/edit) · [查看凭据](https://wlgljh.github.io/api-quote-review/#zh/proof) · [下载离线单文件](https://github.com/wlgljh/api-quote-review/releases/download/v2.2.0/api-quote-review.html)
+[中文试算](https://wlgljh.github.io/api-quote-review/#zh) · [填写自己的报价](https://wlgljh.github.io/api-quote-review/#zh/edit) · [查看凭据](https://wlgljh.github.io/api-quote-review/#zh/proof) · [下载离线单文件](https://github.com/wlgljh/api-quote-review/releases/download/v2.3.0/api-quote-review.html)
 
 小模型和大模型在 A 上各有 100 万个缓存读取 Token。换到 B 后，合计保留 180 万个。少命中的 20 万个究竟来自哪个模型？汇总表里没有写。**在同样的九成保留率下，B 既可能便宜 0.42 美元，也可能贵 1.30 美元。**
 
@@ -14,6 +14,20 @@
 4. 进入 **核验依据**。最后一条凭据记录的是九成请求有命中。这个例子中，缓存 Token 实际只保留了 0.9%。可以亲自尝试用错误单位计费，页面会拒绝。
 
 每少命中 100 万个 Token，小模型在 B 上多花 0.90 美元，大模型则多花 9.50 美元。因此每把一个少命中的 Token 从小模型挪到大模型，B 的费用就增加 0.0000086 美元。
+
+## 账单给的是保留量
+
+[直接试算保留量](https://wlgljh.github.io/api-quote-review/#zh/retained)。大模型原来有 100 万个缓存输入 Token。页面预填了一个虚构条件。点两次「试试」，依次预览以下三种情况，也可以自己改数字。
+
+| 大模型在 B 保留的数量 | 等价的少命中量 | 预览结果 |
+| --- | --- | --- |
+| 至少 951,163 | 最多 48,837 | B 花 3.48 至 3.8999982 美元，比 A 便宜 |
+| 至少 951,162 | 最多 48,838 | B 最高可能花 3.9000068 美元，还不能选 |
+| 恰好 951,162 | 恰好 48,838 | A 更便宜 |
+
+在「填入实测数量或界限」里，选择要核对的模型，将「B 的缓存读数」改为「保留量」。切换读数时，已经填好的合法数量和不等号会一起换算。只有点「应用并重算」才会修改当前对比。保存的 JSON 继续用少命中量表达限制。
+
+展开「查到多少就能选报价？」可看这一行的确切读数分别对应什么结论。只知道上限或下限时，要看条件预览。举例来说，把[中间费率表](examples/middle.csv)导入后，将总保留量设为 3000000，核对第二行 Middle。保留 0 或 200 万个时都是 B 更省，恰好 100 万个时仍可能同价。仅看两端会漏掉这种情况。
 
 ## 三个模型，先查哪一行
 
@@ -72,7 +86,7 @@ node tools/check-report.mjs --json --retained 1800000 examples/quotes.csv
 
 ## 让助手追问缺少的数据
 
-在项目目录运行 `node tools/demo-host.mjs --zh`，无需配置助手或调用模型。演示通过标准输入输出实际连接本地 MCP 服务，连续试算两次，再读一次原始报价。两次选择相反，但原始报价始终缺少同一项实测值。
+在项目目录运行 `node tools/demo-host.mjs --zh`，无需配置助手或调用模型。演示通过标准输入输出实际连接本地 MCP 服务，试算临界点两侧的少命中量，再用保留量核对一次。重读原始报价时，仍然缺少实测数据。
 
 如需连接支持 `mcpServers` 的本地客户端，先用示例生成一段配置。
 
@@ -83,6 +97,8 @@ node tools/quote-mcp.mjs --config examples/aggregate.json
 程序只打印配置。合并其中的 `api-quote-review` 项，保留客户端的其他服务。配置里有本机绝对路径，请勿公开。可以这样提问。
 
 > 先看原始报价，能确定哪份更省吗？如果第 2 行至少损失 48,838 个缓存输入 Token，结论怎么变？请把假设和已知信息分开。
+
+如果手头记录的是某一行的保留量，可用 [ifRetained](HOST.md#retained-inputs) 提问。服务返回的 `whatIf.conditions` 会列出等价的少命中条件。
 
 `review_api_quote` 每次从启动时读入的同一份数据计算。`asLoaded` 是原结论，`whatIf` 是当次假设。数据行从 1 数起，表头不算。要采用实测值，请在网页里录入、重新保存 JSON，再重启服务。工具结果用行号代替模型名，仍包含金额、数量界限和示例凭据。客户端可能将结果转发给模型。处理敏感报价前，请先确认客户端的数据去向，或直接用离线网页。详见[调用格式](HOST.md#local-mcp-tool)。
 

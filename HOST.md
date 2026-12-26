@@ -38,6 +38,20 @@ Use `exactly`, `at_least` or `at_most`. Put **all** assumptions for one scenario
 
 The tool accepts no paths. It omits model identifiers, display names, individual prices and the full allocation. Dollar ranges and token bounds still reveal information. A host can send results to a remote model. Use the offline page or CLI when that is inappropriate.
 
+### Retained inputs
+
+Some meters report the number still cached on B. With this same two-row example, pass the following arguments to `review_api_quote`.
+
+```json
+{"ifRetained":[{"row":2,"relation":"at_least","retainedCachedInputTokens":"951163"}]}
+```
+
+The second row has 1,000,000 original cached tokens. Its retained lower limit becomes a loss upper limit of 48,837. The result is `B_CHEAPER` under that condition. The unconstrained answer stays `NEED_SPLIT`. [Try the same condition in the page](https://wlgljh.github.io/api-quote-review/#en/retained).
+
+You can combine `ifLost` and `ifRetained`. Both take nonempty lists when present and together allow at most 256 entries. Use decimal strings for all token counts. Each condition constrains one row and must fit its original cache count. The result intersects every condition with the loaded row limits and the aggregate. The `whatIf.conditions` array always describes **losses**, listing the original loss assumptions first and the converted retained assumptions second. An impossible combination produces a tool error.
+
+The CLI argument `--retained` supplies a **whole-table total** when loading a CSV. The tool's `ifRetained` assumptions apply to individual rows inside that total.
+
 ## Choosing a measurement
 
 If at least three counts are still free and the decision is `NEED_SPLIT`, look for `bestMeasurement`. Use its **one-based data row** for an exact observation, excluding headers. The CLI and MCP tool use the same row order. In the MCP reply, look inside `asLoaded` or `whatIf` for the corresponding advice. Each advice object applies to its own assumptions.

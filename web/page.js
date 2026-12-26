@@ -1,13 +1,6 @@
 import { verifyExample, rejectRequests } from './proof.js';
 import { clamp } from '../src/sweep.mjs';
-import {
-  usingCard,
-  center,
-  openProject,
-  MAX_FILE,
-  measured,
-  measurementTarget,
-} from '../src/project.mjs';
+import { usingCard, center, openProject, MAX_FILE, measured } from '../src/project.mjs';
 import {
   h,
   id,
@@ -34,7 +27,7 @@ import {
   explainBound,
   premium,
 } from './comparison.js';
-import { openMeasurement } from './measurement.js';
+import { openMeasurement, readingNote, readMeasurement } from './measurement.js';
 import { itemSection, renderDetails, openFees, paper } from './detail.js';
 import { inspect, evidencePrompt } from './evidence.js';
 import { draftOf, add, validate, integer, readTotal, rowDraft } from './edit-model.js';
@@ -120,7 +113,7 @@ function chrome() {
     id('footer'),
     h`<div class="wrap foot-inner">
     <p>${icon('lock', 15)}${t('Local calculation · No uploads or autosave', '本机计算 · 不上传，不自动保存')}</p>
-    <div class="flex wrap-line">${external(repo, 'GitHub')}${external(repo + '/blob/main/LICENSE', 'Apache-2.0')} <span>v2.2.0</span></div>
+    <div class="flex wrap-line">${external(repo, 'GitHub')}${external(repo + '/blob/main/LICENSE', 'Apache-2.0')} <span>v2.3.0</span></div>
   </div>`,
   );
 }
@@ -299,40 +292,22 @@ async function loadFile() {
 }
 
 function lastMeasurement() {
-  const { p, kind, n, model } = prior.at(-1);
-  const label = displayId(p, model);
-  const sign = { min: '≥', max: '≤', exact: '=' }[kind];
-  return (
-    t('Additional assumption · lost on ' + label, '已加入试算条件 · ' + label + '少命中量') +
-    ' ' +
-    sign +
-    ' ' +
-    count(n)
-  );
+  const last = prior.at(-1);
+  return readingNote(last.p, last);
 }
 
 function applyMeasurement() {
-  const field = id('measured-count'),
-    kind = id('predicate').value;
-  const clean = integer(field.value),
-    { model, left, right } = measurementTarget(project, id('measure-model')?.value);
-  const n = clean === null ? null : BigInt(clean);
-  let problem = '';
-  if (n === null || n < left || n > right)
-    problem = t('Choose a whole count inside the feasible range.', '请填写可行范围内的整数。');
-  else if ((kind === 'min' && n === left) || (kind === 'max' && n === right))
-    problem = t(
-      'This limit is already implied. Try a tighter limit or the exact count.',
-      '此条件已满足。请提供更严格的界限或确切数量。',
-    );
+  const field = id('measured-count');
+  const { model, kind, n, counter, problem } = readMeasurement(project);
   if (problem) {
     field.setAttribute('aria-invalid', 'true');
+    id('measure-preview').hidden = true;
     id('measure-error').textContent = problem;
     field.focus();
     return;
   }
   const next = measured(project, kind, n, ref, model);
-  prior.push({ p: project, x, edge, kind, n, model });
+  prior.push({ p: project, x, edge, kind, n, model, counter });
   if (prior.length > 128) prior.shift();
   install(next, center(next.axis), 'low', true);
   draw(true);
@@ -647,6 +622,16 @@ async function verify() {
     busy = false;
     id('main').removeAttribute('aria-busy');
     draw(!initial);
+    // A fixed, read-only demonstration link. Only on the first page load,
+    // after all four reference checks. No numeric input comes from a URL.
+    if (
+      initial &&
+      location.hash === '#' + lang + '/retained' &&
+      project.original &&
+      project.axis.lastB !== null
+    ) {
+      openMeasurement(project, project.axis.lastB, 'max', modal, true);
+    }
     if (!initial) say(t('All four lookups match.', '四条查询均已核对一致。'));
   } catch {
     busy = false;

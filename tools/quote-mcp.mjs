@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { scenarioReader } from '../src/scenario.mjs';
 import { diagnostic, readReview } from './read-review.mjs';
 
-const condition = z.strictObject({
+const common = {
   row: z
     .number()
     .int()
@@ -14,16 +14,25 @@ const condition = z.strictObject({
     .max(128)
     .describe('One-based data row in the loaded file, excluding the header.'),
   relation: z.enum(['exactly', 'at_least', 'at_most']),
-  lostCachedInputTokens: z
-    .string()
-    .regex(/^(0|[1-9][0-9]{0,23})$/)
-    .describe(
-      'Whole tokens lost on B for that row. Never pass requests, percentages or tokens retained.',
-    ),
+};
+const tokens = z.string().regex(/^(0|[1-9][0-9]{0,23})$/);
+const condition = z.strictObject({
+  ...common,
+  lostCachedInputTokens: tokens.describe(
+    'Whole tokens lost on B for this row. No requests or percentages.',
+  ),
+});
+const retainedCondition = z.strictObject({
+  ...common,
+  retainedCachedInputTokens: tokens.describe(
+    'Original cached input tokens retained on B for this row. Never a loss or a request count.',
+  ),
 });
 
 // Never propagate paths, model names or raw exceptions to the host.
 const diagnostics = new Map([
+  ['Too many conditions', 'Use up to 256 conditions across ifLost and ifRetained combined.'],
+  ['Retained exceeds reads', 'Retained count exceeds the original cached tokens for that row.'],
   ['Unknown row', 'Unknown row. Number data rows from 1, skipping the header.'],
   ['Loss exceeds reads', 'The loss count exceeds the original cached tokens for that row.'],
   [
@@ -37,7 +46,7 @@ const diagnostics = new Map([
 ]);
 
 function serverFor(review) {
-  const server = new McpServer({ name: 'api-quote-review', version: '1.1.0' });
+  const server = new McpServer({ name: 'api-quote-review', version: '1.2.0' });
   server.registerTool(
     'review_api_quote',
     {
@@ -46,7 +55,8 @@ function serverFor(review) {
         'Call with {} first. Returns exact USD ranges for one operator-selected local file.',
         'Only asLoaded describes the file. For NEED_SPLIT ask for the exact lost-token count on bestMeasurement.row if present, otherwise followUp.row.',
         'bestMeasurement minimizes worst-case remaining bill width. Use followUp thresholds only on followUp.row, which can differ.',
-        'Use ifLost only for conditional estimates. Repeat all conditions each call. A threshold is not an observation.',
+        'Use ifLost for losses and ifRetained for retained counts. Repeat all assumptions each call, up to 256 in total.',
+        'whatIf.conditions lists equivalent losses, in ifLost then ifRetained order. A threshold is not an observation.',
         'Knolo receipts bind rules and fictional reference rates only. Usage and actual vendor prices are unverified.',
       ].join(' '),
       annotations: {
@@ -62,13 +72,21 @@ function serverFor(review) {
           .max(256)
           .optional()
           .describe(
-            'Optional assumptions, all applied together. Leave out for the original comparison.',
+            'Loss assumptions for the indicated rows. Omit both lists for the original comparison.',
+          ),
+        ifRetained: z
+          .array(retainedCondition)
+          .min(1)
+          .max(256)
+          .optional()
+          .describe(
+            'Retained counts on B, intersected with any loss assumptions. Use a count per row.',
           ),
       }),
     },
-    ({ ifLost }) => {
+    ({ ifLost, ifRetained }) => {
       try {
-        const result = review(ifLost);
+        const result = review(ifLost, ifRetained);
         return {
           content: [{ type: 'text', text: JSON.stringify(result) }],
           structuredContent: result,

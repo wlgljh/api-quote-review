@@ -1,5 +1,21 @@
 import { projectOf } from './project.mjs';
 import { hostAnswer } from './answer.mjs';
+import { complement } from './readings.mjs';
+
+const relationNames = { min: 'at_least', max: 'at_most', exact: 'exactly' };
+const relations = { at_least: 'min', at_most: 'max', exactly: 'exact' };
+
+// Host input uses explicitly named counters. The v1 reply lists only
+// equivalent losses, with the original one-based row and reversed bound.
+function fromRetained(project, { row, relation, retainedCachedInputTokens }) {
+  const target = project.input.rows[row - 1];
+  if (!target) throw Error('Unknown row');
+  const read = BigInt(target.read);
+  const kept = BigInt(retainedCachedInputTokens);
+  if (kept > read) throw Error('Retained exceeds reads');
+  const { kind, n } = complement(read, relations[relation], kept);
+  return { row, relation: relationNames[kind], lostCachedInputTokens: String(n) };
+}
 
 // A comparison is conditional. Rebuild from the same input on every call and
 // intersect with each original bound, even when a row occurs more than once.
@@ -41,9 +57,11 @@ export function scenarioReader({ project, reference }) {
   const source = hostAnswer(project, reference);
   const { scope, usageAttested, vendorPricesAttested, assumptions } = source;
   const asLoaded = summary(project, source);
-  return (conditions) => {
+  return (lost = [], retained = []) => {
+    if (lost.length + retained.length > 256) throw Error('Too many conditions');
+    const conditions = [...lost, ...retained.map((c) => fromRetained(project, c))];
     let whatIf = null;
-    if (conditions?.length) {
+    if (conditions.length) {
       const p = conditional(project, reference, conditions);
       whatIf = { conditions, ...summary(p, hostAnswer(p, reference)) };
     }

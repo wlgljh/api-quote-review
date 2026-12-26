@@ -1,6 +1,6 @@
 # API Quote Review
 
-[Compare two quotes](https://wlgljh.github.io/api-quote-review/#en) · [Replay the evidence](https://wlgljh.github.io/api-quote-review/#en/proof) · [Download one offline HTML file](https://github.com/wlgljh/api-quote-review/releases/download/v2.2.0/api-quote-review.html) · [中文说明](GUIDE.zh.md)
+[Compare two quotes](https://wlgljh.github.io/api-quote-review/#en) · [Replay the evidence](https://wlgljh.github.io/api-quote-review/#en/proof) · [Download one offline HTML file](https://github.com/wlgljh/api-quote-review/releases/download/v2.3.0/api-quote-review.html) · [中文说明](GUIDE.zh.md)
 
 A benchmark says the new offer retained **90% of cached tokens**. The same workload can save $0.42 or cost $1.30 more. Which model lost those reads?
 
@@ -15,6 +15,12 @@ A benchmark says the new offer retained **90% of cached tokens**. The same workl
 Use [Inputs](https://wlgljh.github.io/api-quote-review/#en/edit) to compare your own linear USD rates, usage and per-model limits. With three or more models the chart can show a band. A single count may still leave a range. Expand any model to inspect all six charges. Save JSON to reopen, CSV to analyze or print a report.
 
 Use aggregate text counts only. No new hits, cache writes, tools, tiers, credits, tax or request-level rounding. Sample rates and usage are fictional. The page does not upload inputs or autosave. Open the [standalone file](docs/index.html) in a modern browser with Web Crypto. No server or API key is required.
+
+### Your dashboard reports retained tokens
+
+[Open the prefilled example](https://wlgljh.github.io/api-quote-review/#en/retained). Large started with 1,000,000 cached input tokens. If it retained **at least 951,163**, it lost **at most 48,837**. B costs $3.48 to $3.8999982, so B wins. Click **Try Retained ≥ 951,162**. Both outcomes are possible again. Click **Try Retained = 951,162** and A wins. You can also enter a counter by hand.
+
+The dialog previews each condition before applying it. Switching between **Retained** and **Lost** converts a valid count and reverses the bound. The expandable table describes exact readings on the selected row, which may have different cutoffs from the chart. [See how the intervals are calculated](METHOD.md#reading-another-counter).
 
 ## Already have a spreadsheet?
 

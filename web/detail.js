@@ -309,6 +309,6 @@ export function paper(p, x, simulation, edge) {
         '已用示例包重放四条 Knolo 查询。按请求计算的命中率已从计费中排除。核验范围不包括用户数据、真实账单或供应商报价。',
       )}</p>
       <div class="pin-line">SHA-256  ${p.pin.sha256}<br>stateRoot  ${p.pin.stateRoot}</div>
-      <p>github.com/wlgljh/api-quote-review  ·  v2.2.0  ·  Apache-2.0</p>
+      <p>github.com/wlgljh/api-quote-review  ·  v2.3.0  ·  Apache-2.0</p>
     </div>`;
 }

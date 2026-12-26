@@ -27,7 +27,7 @@ const launch = (opts, args, run) =>
     assert.equal(tool.annotations.readOnlyHint, true);
     assert.equal(tool.annotations.openWorldHint, false);
     assert.equal(tool.annotations.idempotentHint, true);
-    assert.deepEqual(Object.keys(tool.inputSchema.properties), ['ifLost']);
+    assert.deepEqual(Object.keys(tool.inputSchema.properties), ['ifLost', 'ifRetained']);
     const call = (args = {}) => ask('tools/call', { name: tool.name, arguments: args });
     const read = async (ifLost) => {
       const reply = await call(ifLost ? { ifLost } : {});
@@ -294,4 +294,60 @@ test('MCP distinguishes the suggested measurement from sufficient chart threshol
         assert.deepEqual(await read(), first);
       },
     ),
+  ));
+
+test('retained and lost conditions share a single cap, intersect once, and return canonical losses', () =>
+  workspace(({ opts }) =>
+    launch(opts, [source], async (read, call) => {
+      const keep = (n, relation = 'exactly', row = 2) => ({
+        row,
+        relation,
+        retainedCachedInputTokens: String(n),
+      });
+      const first = await read();
+      const check = async (args, expected) => {
+        const r = await call(args);
+        assert.ok(!r.isError);
+        assert.deepEqual(r.structuredContent, JSON.parse(r.content[0].text));
+        assert.deepEqual(r.structuredContent, await read(expected));
+        assert.deepEqual(r.structuredContent.whatIf.conditions, expected);
+      };
+      for (const [kept, k, n, next] of [
+        [951163, 'at_least', 48837, 'at_most'],
+        [951162, 'at_most', 48838, 'at_least'],
+        [951162, 'exactly', 48838, 'exactly'],
+        [1000000, 'at_least', 0, 'at_most'],
+        [800000, 'exactly', 200000, 'exactly'],
+      ])
+        await check({ ifRetained: [keep(kept, k)] }, [condition(2, n, next)]);
+      const c = condition(2, 48837, 'at_most');
+      await check({ ifLost: [c], ifRetained: [keep(848837, 'exactly', 1)] }, [
+        c,
+        condition(1, 151163),
+      ]);
+      await check(
+        { ifLost: Array(128).fill(c), ifRetained: Array(128).fill(keep(951163, 'at_least')) },
+        Array(256).fill(c),
+      );
+      for (const invalid of [
+        { ifRetained: [] },
+        { ifRetained: [c] },
+        { ifLost: [keep(951163)] },
+        { ifRetained: [keep(951163, 'exactly', 3)] },
+        { ifRetained: [keep(1000001, 'at_least')] },
+        { ifRetained: [keep(799999)] },
+        { ifRetained: [keep('0.1')] },
+        { ifRetained: [keep('95.1163%')] },
+        { ifRetained: [{ ...keep(951163), unit: 'requests' }] },
+        { ifRetained: [{ ...keep(951163), retainedCachedInputTokens: 951163 }] },
+        { ifLost: [c], ifRetained: [keep(951162)] },
+        { ifLost: [c], ifRetained: [keep(1000000, 'exactly', 1)] },
+        { ifLost: [c], ifRetained: Array(256).fill(keep(951163)) },
+      ]) {
+        const reply = await call(invalid);
+        assert.equal(reply.isError, true);
+        assert.equal(reply.structuredContent, undefined);
+      }
+      assert.deepEqual(await read(), first);
+    }),
   ));

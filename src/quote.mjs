@@ -5,7 +5,10 @@ function check(ok, why) {
 }
 
 function object(value, label) {
-  check(value !== null && typeof value === 'object' && !Array.isArray(value), 'Expected ' + label);
+  check(
+    value !== null && typeof value === 'object' && !Array.isArray(value),
+    'Expected ' + label,
+  );
 }
 
 function fields(value, required, extras = []) {
@@ -17,12 +20,18 @@ function fields(value, required, extras = []) {
 }
 
 function tokens(value) {
-  check(typeof value === 'string' && /^(0|[1-9]\d{0,23})$/.test(value), 'Use whole token strings');
+  check(
+    typeof value === 'string' && /^(0|[1-9]\d{0,23})$/.test(value),
+    'Use whole token strings',
+  );
   return BigInt(value);
 }
 
 function rate(value) {
-  check(typeof value === 'string' && /^(0|[1-9]\d{0,8})(\.\d{1,6})?$/.test(value), 'Invalid rate');
+  check(
+    typeof value === 'string' && /^(0|[1-9]\d{0,8})(\.\d{1,6})?$/.test(value),
+    'Invalid rate',
+  );
   const [whole, fraction = ''] = value.split('.');
   return BigInt(whole + fraction.padEnd(6, '0'));
 }
@@ -92,7 +101,17 @@ function normalize(row, rules) {
   check(lo <= hi && hi <= read, 'Impossible row bounds');
   const { A, B } = rules.offers.get(model);
   const price = (p) => fresh * p.fresh + read * p.read + output * p.output;
-  return { model, fresh, read, output, lo, hi, a: price(A), b: price(B), extra: B.fresh - B.read };
+  return {
+    model,
+    fresh,
+    read,
+    output,
+    lo,
+    hi,
+    a: price(A),
+    b: price(B),
+    extra: B.fresh - B.read,
+  };
 }
 
 // After satisfying every floor, move loss to the cheapest (or dearest) row
@@ -147,10 +166,20 @@ function breakpoint(rows, loss, a, b0) {
   };
 }
 
+// Use the same strict comparison for an entire case and for any exact row reading.
+export function classify(a, low, high) {
+  if (high < a) return 'B_CHEAPER';
+  if (low > a) return 'A_CHEAPER';
+  return low === a && high === a ? 'TIE' : 'NEED_SPLIT';
+}
+
 export function review(input, cards) {
   const rules = readRules(cards);
   fields(input, ['unit', 'retained', 'rows']);
-  check(input.unit === rules.meter.unit, 'Need cached input tokens, not requests or a percentage');
+  check(
+    input.unit === rules.meter.unit,
+    'Need cached input tokens, not requests or a percentage',
+  );
   check(
     Array.isArray(input.rows) && input.rows.length > 0 && input.rows.length <= 128,
     'Expected 1 to 128 rows',
@@ -167,14 +196,7 @@ export function review(input, cards) {
     b0 = sum(rows, 'b');
   const low = extreme(rows, loss, a);
   const high = extreme([...rows].reverse(), loss, a);
-  const result =
-    high.b < a
-      ? 'B_CHEAPER'
-      : low.b > a
-        ? 'A_CHEAPER'
-        : low.b === a && high.b === a
-          ? 'TIE'
-          : 'NEED_SPLIT';
+  const result = classify(a, low.b, high.b);
   return {
     result,
     unit: input.unit,

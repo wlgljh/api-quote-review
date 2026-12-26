@@ -678,3 +678,215 @@ test('measuring the cheaper row can settle the original comparison without a man
   change('#predicate', 'max', 'change');
   assert.equal($('#measured-count').value, '');
 });
+
+for (const locale of ['en', 'zh']) {
+  test(
+    locale +
+      ' retained reading previews both adjacent winners, flips the inequality on switch and applies only on submit',
+    async (t) => {
+      const { click, change, $, all, doc, w, blobs } = await screen(t, locale);
+      const original = $('h1').textContent;
+      const preview = () => $('#measure-preview');
+      const bands = () =>
+        all('.reading-band').map((b) => [
+          b.querySelector('span').textContent,
+          b.dataset.result,
+        ]);
+      click('[data-action="measure"]');
+      change('#measure-counter', 'retained', 'change');
+      assert.match($('#measure-info').textContent, /800,000 – 1,000,000/);
+      assert.match($('#measure-info').textContent, /1,000,000/);
+      assert.deepEqual(bands(), [
+        ['800,000 – 951,162', 'A_CHEAPER'],
+        ['951,163 – 1,000,000', 'B_CHEAPER'],
+      ]);
+      assert.equal(preview().dataset.result, undefined);
+      change('#predicate', 'min', 'change');
+      change('#measured-count', '９５１，１６３');
+      assert.equal(preview().dataset.result, 'B_CHEAPER');
+      assert.match(preview().textContent, /≥ 951,163.*≤ 48,837/);
+      assert.match(preview().textContent, /3\.48.*3\.8999982/);
+      change('#measure-counter', 'lost', 'change');
+      assert.equal($('#measured-count').value, '48,837');
+      assert.equal($('#predicate').value, 'max');
+      assert.equal(preview().dataset.result, 'B_CHEAPER');
+      change('#measure-counter', 'retained', 'change');
+      assert.equal($('#measured-count').value, '951,163');
+      assert.equal($('#predicate').value, 'min');
+      change('#measured-count', '951,162');
+      assert.equal(preview().dataset.result, 'NEED_SPLIT');
+      change('#predicate', 'max', 'change');
+      assert.equal(preview().dataset.result, 'A_CHEAPER');
+      assert.match(preview().textContent, /3\.9000068.*5\.20/);
+      assert.equal($('h1').textContent, original);
+      assert.equal($('.case-note'), null);
+      click('#modal [data-action="close"]');
+      assert.equal($('h1').textContent, original);
+      click('[data-bound="low"]');
+      click('[data-action="use-bound"]');
+      change('#measure-counter', 'retained', 'change');
+      assert.equal($('#measure-prefill').hidden, false);
+      assert.equal($('#measured-count').value, '951,163');
+      assert.equal($('#predicate').value, 'min');
+      change('#measured-count', '951163');
+      assert.equal($('#measure-prefill').hidden, true);
+      $('#reading-detail').open = true;
+      w.eval(axe.source);
+      const a11y = await w.axe.run(doc, { rules: { 'color-contrast': { enabled: false } } });
+      assert.deepEqual(
+        [...a11y.violations].map((v) => [v.id, v.nodes.map((n) => n.target).join(' ')]),
+        [],
+      );
+      click('#use-measurement');
+      assert.match($('.case-note').textContent, /≥ 951,163.*≤ 48,837/);
+      assert.match($('.intro').textContent, /3\.8999982/);
+      click('[data-action="save"]');
+      click('[data-action="json"]');
+      const exported = JSON.parse(await blobs.at(-1).text());
+      assert.equal(exported.report.result, 'B_CHEAPER');
+      assert.equal(exported.input.rows.find((r) => r.model === 'large').lostAtMost, '48837');
+      assert.equal(exported.input.retained, '1800000');
+      click('#modal [data-action="close"]');
+      click('[data-action="undo"]');
+      assert.equal($('h1').textContent, original);
+    },
+  );
+}
+
+test('retention bands follow the selected row, not the chart or its thresholds', async (t) => {
+  const { click, change, $, all } = await screen(t, 'en/edit');
+  click('[data-action="sheet"]');
+  click('#sheet-three');
+  click('#sheet-apply');
+  click('[data-action="measure"]');
+  change('#measure-counter', 'retained', 'change');
+  const list = () => all('.reading-band').map((b) => b.dataset.result);
+  const answer = () => $('#measure-preview').dataset.result;
+  assert.deepEqual(list(), ['B_CHEAPER', 'TIE', 'A_CHEAPER']);
+  assert.equal(all('.reading-band')[1].querySelector('span').textContent, '500,000');
+  for (const [n, result] of [
+    ['499999', 'B_CHEAPER'],
+    ['500000', 'TIE'],
+    ['500001', 'A_CHEAPER'],
+  ]) {
+    change('#measured-count', n);
+    assert.equal(answer(), result);
+  }
+  change('#measure-model', 'model_3', 'change');
+  assert.equal($('#measured-count').value, '');
+  assert.equal(answer(), undefined);
+  assert.deepEqual(list(), ['A_CHEAPER', 'NEED_SPLIT']);
+  change('#measured-count', '400000');
+  assert.equal(answer(), 'A_CHEAPER');
+  change('#measure-model', 'model_1', 'change');
+  assert.equal($('#measure-counter').value, 'retained');
+  assert.deepEqual(list(), ['B_CHEAPER', 'TIE', 'A_CHEAPER']);
+  change('#measured-count', '400000');
+  assert.equal(answer(), 'B_CHEAPER');
+  click('#use-measurement');
+  assert.match($('.intro').textContent, /6\.60/);
+  assert.match($('.case-note').textContent, /Basic.*400,000.*600,000/);
+});
+
+test('neither an invalid counter nor an implied bound can reuse a stale preview', async (t) => {
+  const { click, change, $, doc } = await screen(t);
+  click('[data-action="measure"]');
+  change('#measure-counter', 'retained', 'change');
+  change('#measured-count', '951163');
+  assert.equal($('#measure-preview').dataset.result, 'B_CHEAPER');
+  for (const invalid of ['95%', '951,163.1', '95116,3', '799999', '1000001', '-1']) {
+    change('#measured-count', invalid);
+    assert.equal($('#measure-preview').dataset.result, undefined);
+    assert.ok(!$('.reading-price'));
+    click('#use-measurement');
+    assert.equal(doc.activeElement, $('#measured-count'));
+    assert.ok($('#measure-preview').hidden);
+    assert.equal($('#measured-count').getAttribute('aria-invalid'), 'true');
+    assert.match($('#measure-error').textContent, /feasible/);
+    assert.equal($('.case-note'), null);
+  }
+  change('#measured-count', '800000');
+  change('#predicate', 'min', 'change');
+  click('#use-measurement');
+  assert.match($('#measure-error').textContent, /already implied/);
+  change('#predicate', 'max', 'change');
+  assert.equal($('#measure-preview').hidden, false);
+  assert.equal($('#measure-preview').dataset.result, 'A_CHEAPER');
+  change('#measured-count', '1000000');
+  click('#use-measurement');
+  assert.match($('#measure-error').textContent, /already implied/);
+  change('#predicate', 'exact', 'change');
+  click('#use-measurement');
+  assert.match($('h1').textContent, /B costs less/);
+  assert.match($('.case-note').textContent, /1,000,000.*= 0/);
+});
+
+test('the retained link starts a verified fictional preview without applying a condition or reading a value from the URL', async (t) => {
+  for (const locale of ['en', 'zh']) {
+    const { click, change, $, doc } = await screen(t, locale + '/retained');
+    assert.equal($('#modal').open, true);
+    assert.equal(doc.activeElement, $('#measure-counter'));
+    assert.equal($('#measure-counter').value, 'retained');
+    assert.equal($('#predicate').value, 'min');
+    assert.equal($('#reading-detail').open, true);
+    assert.equal($('#measured-count').value, '951,163');
+    assert.equal($('#measure-preview').dataset.result, 'B_CHEAPER');
+    assert.match($('#measure-prefill').textContent, /Fictional|虚构/);
+    for (const [pred, n, result] of [
+      ['min', '951,162', 'NEED_SPLIT'],
+      ['exact', '951,162', 'A_CHEAPER'],
+      ['min', '951,163', 'B_CHEAPER'],
+    ]) {
+      click('#reading-next');
+      assert.equal($('#predicate').value, pred);
+      assert.equal($('#measured-count').value, n);
+      assert.equal($('#measure-preview').dataset.result, result);
+      assert.equal($('.case-note'), null);
+    }
+    change('#measured-count', '951162');
+    assert.equal($('#measure-preview').dataset.result, 'NEED_SPLIT');
+    click('#modal [data-action="close"]');
+    assert.equal($('.case-note'), null);
+    assert.equal($('#cost').textContent, '$4.34');
+    click('[data-action="measure"]');
+    assert.equal($('#measured-count').value, '');
+  }
+  const invalid = await screen(t, 'en/retained/951162');
+  assert.equal(invalid.$('#modal').open, false);
+  const broken = await screen(t, 'zh/retained', false);
+  assert.equal(broken.$('#modal').open, false);
+});
+
+test('middle rate has two disjoint winning ranges and a single inconclusive token count', async (t) => {
+  const { click, change, $, all } = await screen(t, 'zh/edit');
+  click('[data-action="sheet"]');
+  change('#sheet-text', text(join(root, 'examples/middle.csv')));
+  change('#sheet-kept', '3000000');
+  click('#sheet-check');
+  click('#sheet-apply');
+  click('[data-action="measure"]');
+  change('#measure-model', 'model_2', 'change');
+  change('#measure-counter', 'retained', 'change');
+  assert.deepEqual(
+    all('.reading-band').map((b) => b.dataset.result),
+    ['B_CHEAPER', 'NEED_SPLIT', 'B_CHEAPER'],
+  );
+  assert.equal(all('.reading-band')[1].querySelector('span').textContent, '1,000,000');
+  for (const n of ['0', '999999', '1000000', '1000001', '2000000']) {
+    change('#measured-count', n);
+    assert.equal(
+      $('#measure-preview').dataset.result,
+      n === '1000000' ? 'NEED_SPLIT' : 'B_CHEAPER',
+    );
+  }
+  change('#measured-count', '1500000');
+  change('#predicate', 'max', 'change');
+  assert.equal($('#measure-preview').dataset.result, 'NEED_SPLIT');
+  assert.match($('.reading-price').textContent, /B \$1\.00.*5\.00/);
+  change('#predicate', 'min', 'change');
+  assert.equal($('#measure-preview').dataset.result, 'B_CHEAPER');
+  click('#use-measurement');
+  assert.match($('h1').textContent, /B/);
+  click('[data-action="undo"]');
+  assert.equal($('.case-note'), null);
+});

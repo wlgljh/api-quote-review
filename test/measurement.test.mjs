@@ -5,6 +5,7 @@ import { root, text } from '../tools/local.mjs';
 import { readReview } from '../tools/read-review.mjs';
 import { scenarioReader } from '../src/scenario.mjs';
 import { measured, projectOf, exportProject, openProject } from '../src/project.mjs';
+import { readingBands, complement } from '../src/readings.mjs';
 import { measurementPlan } from '../src/measurement.mjs';
 import { threeModelTable } from '../web/sheet.js';
 
@@ -160,6 +161,33 @@ test('every row and every reading of small bounded workloads agrees with enumera
               if (!groups.has(value)) groups.set(value, []);
               groups.get(value).push(z.cost);
             }
+            // Independently classify all exact readings on any selected row,
+            // including cases where B is cheaper as this row loses MORE.
+            const read = BigInt(rows[r.row - 1].read);
+            for (const unit of ['lost', 'retained']) {
+              const bands = readingBands(p, r.model, unit);
+              let seen = 0;
+              for (const [index, b] of bands.entries()) {
+                if (index) {
+                  assert.equal(b.lo, bands[index - 1].hi + 1n);
+                  assert.notEqual(b.decision, bands[index - 1].decision);
+                }
+                assert.ok(b.lo <= b.hi);
+                for (let v = b.lo; v <= b.hi; v++) {
+                  const values = groups.get(Number(unit === 'lost' ? v : read - v));
+                  const expected = values.every((t) => t < a)
+                    ? 'B_CHEAPER'
+                    : values.every((t) => t > a)
+                      ? 'A_CHEAPER'
+                      : values.every((t) => t === a)
+                        ? 'TIE'
+                        : 'NEED_SPLIT';
+                  assert.equal(b.decision, expected);
+                  seen++;
+                }
+              }
+              assert.equal(seen, groups.size);
+            }
             readings += groups.size;
             assert.equal(rows[r.row - 1].model, r.model);
             assert.equal(r.left, BigInt(Math.min(...groups.keys())));
@@ -204,4 +232,105 @@ test('an interior price row can beat both extremes and huge token counts stay ex
   assert.equal(plan.choices[0].remaining, (9n * large + 1n) * 1000000n);
   assert.equal(plan.choices[3].remaining, (9n * large + 1n) * 1000000n);
   assert.equal(plan.best.right, large);
+});
+
+test('retained limits reverse their inequality and counter without rounding', () => {
+  const total = 10n ** 24n - 1n;
+  for (const kind of ['min', 'max', 'exact']) {
+    for (const n of [0n, 1n, total - 1n, total]) {
+      const flip = complement(total, kind, n);
+      assert.deepEqual(complement(total, flip.kind, flip.n), { kind, n });
+      assert.equal(flip.n + n, total);
+      assert.equal(flip.kind, kind === 'min' ? 'max' : kind === 'max' ? 'min' : 'exact');
+    }
+  }
+  assert.throws(() => complement(total, 'min', total + 1n));
+  assert.throws(() => complement(total, 'max', -1n));
+  assert.throws(() => complement(total, 'exact', 12));
+  assert.throws(() => complement(total, 'about', 5n));
+  assert.throws(() => readingBands(sample.project, 'model_5'));
+  assert.throws(() => readingBands(sample.project, 'model_1', 'requests'));
+});
+
+test('the cheapest row flips direction and preserves an exact single-token tie', () => {
+  const retained = readingBands(sample.project, 'model_1', 'retained');
+  assert.deepEqual(retained, [
+    { lo: 0n, hi: 499999n, decision: 'B_CHEAPER' },
+    { lo: 500000n, hi: 500000n, decision: 'TIE' },
+    { lo: 500001n, hi: 1000000n, decision: 'A_CHEAPER' },
+  ]);
+  assert.deepEqual(readingBands(sample.project, 'model_3', 'lost'), [
+    { lo: 0n, hi: 500000n, decision: 'NEED_SPLIT' },
+    { lo: 500001n, hi: 1000000n, decision: 'A_CHEAPER' },
+  ]);
+});
+
+test('adjacent retained counts name opposite winners even when both round to the same cent', async () => {
+  const example = await readReview([join(root, 'examples/aggregate.json')]);
+  assert.deepEqual(readingBands(example.project, 'large', 'retained'), [
+    { lo: 800000n, hi: 951162n, decision: 'A_CHEAPER' },
+    { lo: 951163n, hi: 1000000n, decision: 'B_CHEAPER' },
+  ]);
+  const ask = scenarioReader(example);
+  const low = ask([{ row: 2, relation: 'at_most', lostCachedInputTokens: '48837' }]).whatIf;
+  assert.deepEqual(low.bUsd, { minimum: '3.48', maximum: '3.8999982' });
+  assert.equal(low.decision, 'B_CHEAPER');
+});
+
+test('both ends can favor B while one interior reading still permits a tie', async () => {
+  const saved = await readReview(['--retained', '3000000', join(root, 'examples/middle.csv')]);
+  for (const counter of ['lost', 'retained']) {
+    assert.deepEqual(readingBands(saved.project, 'model_2', counter), [
+      { lo: 0n, hi: 999999n, decision: 'B_CHEAPER' },
+      { lo: 1000000n, hi: 1000000n, decision: 'NEED_SPLIT' },
+      { lo: 1000001n, hi: 2000000n, decision: 'B_CHEAPER' },
+    ]);
+  }
+  const ask = scenarioReader(saved);
+  for (const [n, relation, decision, max] of [
+    ['0', 'exactly', 'B_CHEAPER', '4.00'],
+    ['1000000', 'exactly', 'NEED_SPLIT', '5.00'],
+    ['2000000', 'exactly', 'B_CHEAPER', '4.00'],
+    ['1500000', 'at_most', 'NEED_SPLIT', '5.00'],
+    ['1000001', 'at_least', 'B_CHEAPER', '4.999999'],
+  ]) {
+    const q = ask([], [{ row: 2, relation, retainedCachedInputTokens: n }]);
+    assert.equal(q.whatIf.decision, decision);
+    assert.equal(q.whatIf.bUsd.maximum, max);
+  }
+});
+
+test('band intersections are exact at 24 digits, including reversed and integral crossings', () => {
+  for (const total of [10n ** 23n, 10n ** 23n + 1n, 10n ** 23n + 2n]) {
+    const rows = ['cheap', 'dear'].map((model) => ({
+      model,
+      basis: 'fresh',
+      input: '0',
+      read: String(total),
+      output: '0',
+    }));
+    const prices = {
+      cheap: { A: rates(0, 1), B: rates(0, 0) },
+      dear: { A: rates(0, 0), B: rates(3, 0) },
+    };
+    const p = projectOf(
+      { rows, unit: 'cached_input_tokens', retained: String(total) },
+      prices,
+      {},
+      sample.reference,
+    );
+    const bands = [
+      { lo: 0n, hi: (total - 1n) / 3n, decision: 'B_CHEAPER' },
+      ...(total % 3n ? [] : [{ lo: total / 3n, hi: total / 3n, decision: 'TIE' }]),
+      { lo: total / 3n + 1n, hi: total, decision: 'A_CHEAPER' },
+    ];
+    assert.deepEqual(readingBands(p, 'dear', 'lost'), bands);
+    assert.deepEqual(readingBands(p, 'cheap', 'retained'), bands);
+    assert.deepEqual(
+      readingBands(p, 'cheap', 'lost'),
+      [...bands]
+        .reverse()
+        .map((r) => ({ lo: total - r.hi, hi: total - r.lo, decision: r.decision })),
+    );
+  }
 });

@@ -57,6 +57,20 @@ await workspace(({ opts }) =>
       );
     }
 
+    const kept = await read({
+      ifRetained: [{ row: 2, relation: 'at_least', retainedCachedInputTokens: '951163' }],
+    });
+    assert.deepEqual(kept.asLoaded, first.asLoaded);
+    assert.equal(kept.whatIf.conditions[0].relation, 'at_most');
+    assert.equal(kept.whatIf.conditions[0].lostCachedInputTokens, '48837');
+    assert.equal(kept.whatIf.decision, 'B_CHEAPER');
+    assert.deepEqual(kept.whatIf.bUsd, { minimum: '3.48', maximum: '3.8999982' });
+    console.log(
+      t(
+        'At least 951,163 retained means at most 48,837 lost. B costs $3.48 to $3.8999982.',
+        '保留至少 951,163 个，说明少命中最多 48,837 个。B 的费用为 3.48 至 3.8999982 美元。',
+      ),
+    );
     const after = await read();
     assert.deepEqual(after, first);
     assert.equal(after.asLoaded.decision, 'NEED_SPLIT');
@@ -64,8 +78,8 @@ await workspace(({ opts }) =>
     assert.equal(after.reference.receipts.requests.role, 'excluded_request_unit');
     console.log(
       t(
-        'Checked again. Neither assumption changed the original answer.',
-        '重读原始报价，两次试算都没有改变原结论。',
+        'Checked again. The assumptions left the original answer unchanged.',
+        '重读原始报价，试算没有改变原结论。',
       ),
     );
     console.log(t('Still need a measured count.', '仍需实测数据。'), after.asLoaded.decision);

@@ -20,12 +20,10 @@ export function constrain(input, model, lo, hi) {
   };
 }
 
-// Sweep the movable row with the highest loss cost. For any fixed x the
-// remaining losses fill successive capacities on the other rows, in the
-// same two orders as in review(). Each filled capacity is a potential bend.
-// Equal slopes and negative prices of displacement are both permitted.
-export function sweep(input, terms) {
-  const report = review(input, terms);
+// Hold one row fixed at x, and fill the other capacities twice, cheapest
+// and dearest first. The envelopes are linear between capacity boundaries.
+// Only the default pivot guarantees both bounds are nondecreasing.
+function envelope(input, terms, report, requested) {
   const { offers } = readRules(terms);
   let spare = BigInt(report.lost);
   let floor = pico(report.fullRetentionBUsd);
@@ -44,7 +42,10 @@ export function sweep(input, terms) {
     .filter((r) => r.cap > 0n)
     .sort((a, b) => compare(a.slope, b.slope) || compare(a.model, b.model));
 
-  const pivot = rows.pop();
+  const index =
+    requested === undefined ? rows.length - 1 : rows.findIndex((r) => r.model === requested);
+  if (requested !== undefined && index < 0) throw Error('Expected a movable row');
+  const pivot = index < 0 ? null : rows.splice(index, 1)[0];
   const model = pivot?.model ?? input.rows[0].model;
   const baseline = pico(report.aUsd);
   const others = [...rows].reverse();
@@ -80,6 +81,19 @@ export function sweep(input, terms) {
   }
   const curve = [...knots].sort(compare).map(point);
 
+  return { model, baseline, left, right, curve, point };
+}
+
+// Given an already validated project, inspect an arbitrary unfixed row.
+// Never reuse the default chart's binary search on this second curve.
+export function rowCurve({ input, terms, axis }, model) {
+  if (typeof model !== 'string') throw Error('Expected a model');
+  return model === axis.model ? axis : envelope(input, terms, axis.report, model);
+}
+
+export function sweep(input, terms) {
+  const report = review(input, terms);
+  const { model, baseline, left, right, curve, point } = envelope(input, terms, report);
   // Both bounds are nondecreasing. Find the first integer meeting a condition,
   // including the case in which it already holds at the left endpoint.
   function first(test) {
