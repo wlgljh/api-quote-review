@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2RSI99yMKODXIsDDR3VpkabuxPF9rgurOXoEq3uVPK4='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <title>API Quote Review · Cache retention</title>
+  <meta name="description" content="Explore every possible split of 200,000 lost cache reads between two models. Compare exact costs in a standalone example with replayable Knolo receipts.">
+  <style>:root {
+  font:
+    16px/1.55 system-ui,
+    'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+  color: #142e27;
+  background: #f6f6f0;
+  font-variant-numeric: tabular-nums;
+  --green: #143d34;
+  --dim: #50675f;
+  --line: #d7dfd7;
+  --cut: 24.418605%;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  max-width: 824px;
+  margin: auto;
+  padding: 0 28px;
+}
+button,
+input,
+summary {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+button {
+  background: white;
+  font-weight: 580;
+  border-radius: 10px;
+  border: 1px solid #b8c8bf;
+  min-height: 42px;
+  padding: 6px 14px;
+  font-size: 0.91rem;
+}
+button:hover {
+  background: #f1f8ee;
+  border-color: var(--green);
+}
+button[aria-pressed='true'] {
+  color: white;
+  background: var(--green);
+  border-color: var(--green);
+}
+a,
+summary {
+  color: #165948;
+  text-underline-offset: 4px;
+}
+:focus-visible {
+  outline: 3px solid #376cef;
+  outline-offset: 3px;
+}
+header,
+footer,
+.row,
+.ends,
+.top,
+.bill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+header {
+  min-height: 82px;
+  border-bottom: 1px solid var(--line);
+}
+header b {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  letter-spacing: -0.02em;
+  font-size: 1.05rem;
+}
+header button {
+  background: transparent;
+  border-radius: 20px;
+  min-height: 36px;
+}
+.lead {
+  margin: 34px 0 24px;
+}
+p {
+  margin: 0;
+  color: var(--dim);
+}
+.lead p:last-child {
+  max-width: 65ch;
+  font-size: 1.06rem;
+  text-wrap: pretty;
+}
+.overline {
+  letter-spacing: 0.13em;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #356558;
+}
+h1 {
+  font-size: clamp(1.9rem, 5vw, 2.65rem);
+  line-height: 1.14;
+  letter-spacing: -0.043em;
+  margin: 0.27em 0 0.32em;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 1.07rem;
+  line-height: 1.45;
+  margin: 0;
+  font-weight: 620;
+}
+section {
+  border-radius: 17px;
+  padding: 24px 30px;
+}
+.range {
+  color: #fff;
+  background: var(--green);
+  border: 1px solid var(--green);
+}
+.top {
+  align-items: flex-end;
+}
+.top > div:last-child {
+  text-align: right;
+  margin-inline-start: auto;
+}
+.top strong {
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  font-weight: 560;
+  letter-spacing: -0.025em;
+}
+.range h2 {
+  font-weight: 500;
+  font-size: 0.92rem;
+  color: #c8dfd3;
+}
+.track {
+  position: relative;
+  height: 10px;
+  margin: 17px 0 10px;
+  background: linear-gradient(to right, #d7f395 var(--cut), #f4bf91 var(--cut));
+  border-radius: 8px;
+}
+.line {
+  position: absolute;
+  top: -6px;
+  left: var(--cut);
+  height: 22px;
+  width: 2px;
+  background: var(--green);
+  box-shadow: 0 0 0 1px #fff;
+}
+#marker {
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  margin-left: -10px;
+  width: 20px;
+  height: 20px;
+  background: var(--green);
+  border: 3px solid white;
+  border-radius: 50%;
+}
+.ends {
+  font-size: 0.82rem;
+  color: var(--dim);
+  margin-top: -3px;
+}
+.range .ends {
+  color: #f4bf91;
+  margin-top: 0;
+}
+.range .ends span:first-child {
+  color: #d7f395;
+}
+.explain {
+  border-top: 1px solid #416359;
+  margin-top: 16px;
+  padding-top: 13px;
+  color: #fff;
+  font-size: 0.97rem;
+}
+.control {
+  background: #fff;
+  border: 1px solid var(--line);
+  margin: 14px 0 20px;
+}
+#count {
+  font-weight: 650;
+  font-size: 1.32rem;
+  letter-spacing: -0.02em;
+}
+#split {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 3px auto;
+  accent-color: #196449;
+  touch-action: pan-y;
+}
+.picks {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 15px 0 11px;
+}
+#hint {
+  font-size: 0.91rem;
+  max-width: 66ch;
+}
+.bill {
+  margin-top: 19px;
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: #e7f4cb;
+  color: #20482c;
+}
+.bill.higher {
+  background: #fff0e2;
+  color: #803910;
+}
+.bill strong {
+  font-size: 1.28rem;
+  letter-spacing: -0.02em;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 15px;
+  font-size: 0.94rem;
+}
+caption {
+  text-align: left;
+  color: var(--dim);
+  margin-bottom: 5px;
+  font-size: 0.81rem;
+}
+td,
+th {
+  font-weight: 450;
+  text-align: end;
+  padding: 8px 0 8px 10px;
+  border-bottom: 1px solid #e5ebe6;
+}
+th:first-child {
+  text-align: start;
+  padding-left: 0;
+}
+thead th {
+  color: var(--dim);
+  font-size: 0.86em;
+}
+tfoot th,
+tfoot td {
+  font-weight: 650;
+  border: none;
+}
+details {
+  border-top: 1px solid var(--line);
+  padding: 0 3px;
+}
+summary {
+  font-size: 1rem;
+  padding: 15px 0;
+  font-weight: 620;
+}
+details p {
+  margin-bottom: 14px;
+}
+code {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 14px;
+  font-size: 0.84rem;
+  background: white;
+  border-radius: 10px;
+}
+details a {
+  display: inline-block;
+  margin: 10px 0;
+}
+footer {
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 0.84rem;
+  padding: 23px 0 34px;
+}
+:lang(zh) h1 {
+  line-height: 1.28;
+  letter-spacing: -0.02em;
+}
+@media (max-width: 560px) {
+  body {
+    padding: 0 14px;
+  }
+  header {
+    min-height: 65px;
+  }
+  .lead {
+    margin: 24px 3px 17px;
+  }
+  .lead p:last-child {
+    font-size: 0.97rem;
+  }
+  section {
+    padding: 19px 16px;
+  }
+  .picks button {
+    font-size: 0.82rem;
+    padding-inline: 10px;
+  }
+  .top h2,
+  .ends {
+    font-size: 0.76rem;
+  }
+  .row h2,
+  .bill h2 {
+    font-size: 0.97rem;
+  }
+  table {
+    font-size: 0.82rem;
+  }
+  th,
+  td {
+    padding-inline-start: 4px;
+  }
+}
+@media (max-width: 360px) {
+  .top strong {
+    font-size: 1.1rem;
+  }
+  .ends,
+  table {
+    font-size: 0.73rem;
+  }
+  .top h2 {
+    font-size: 0.68rem;
+  }
+  .picks button {
+    padding-inline: 8px;
+  }
+}
+@media print {
+  body {
+    padding: 0;
+    max-width: none;
+  }
+  #lang,
+  #split,
+  .picks,
+  details,
+  footer,
+  .control .ends {
+    display: none;
+  }
+  section {
+    print-color-adjust: exact;
+    break-inside: avoid;
+  }
+}</style>
+</head>
+<body>
+  <header>
+    <b><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#143d34"/><path d="M7 8h12m-12 8h18M7 24h7" stroke="#ddf5a0" stroke-linecap="round" stroke-width="3"/></svg>API Quote Review</b>
+    <button id="lang" type="button" lang="zh-Hans">中文</button>
+  </header>
+  <main>
+    <div class="lead">
+      <p class="overline" data-i="eyebrow">CACHE RETENTION · FICTIONAL QUOTES</p>
+      <h1 data-i="title">What does 90% retention cost?</h1>
+      <p data-i="intro">Of two million cached input tokens on A, B keeps 1.8 million. Which model lost the other 200,000? That determines which quote costs less.</p>
+    </div>
+    <section class="range" aria-labelledby="rangeTitle">
+      <div class="top">
+        <div><h2 data-i="fixed">A · Current bill</h2><strong>$3.90</strong></div>
+        <div><h2 id="rangeTitle" data-i="bounds">B · Possible bills</h2><strong>$3.48 – $5.20</strong></div>
+      </div>
+      <div class="track" aria-hidden="true"><div class="line"></div><div id="marker"></div></div>
+      <div class="ends"><span data-i="save">Save $0.42</span><span data-i="more">Pay $1.30 more</span></div>
+      <p class="explain" data-i="boundNote">To settle the comparison, ask how many cache reads the large model lost.</p>
+    </section>
+    <section class="control" aria-labelledby="choose">
+      <div class="row">
+        <h2 id="choose" data-i="choose">Lost reads on the large model</h2>
+        <output id="count" for="split">100,000</output>
+      </div>
+      <input aria-labelledby="choose" aria-describedby="hint" type="range" min="0" max="200000" step="1" value="100000" id="split">
+      <div class="ends"><span data-i="left">0 · All losses on small</span><span data-i="right">200,000 · All on large</span></div>
+      <div class="picks" id="picks">
+        <button data-x="0" data-i="cheap">Lowest B</button>
+        <button data-x="48837">48,837</button>
+        <button data-x="48838">48,838</button>
+        <button data-x="100000" data-i="half">Even split</button>
+        <button data-x="200000" data-i="dear">Highest B</button>
+      </div>
+      <p id="hint" data-i="hint">Compare 48,837 and 48,838. A single token changes the winner even though both bills round to $3.90.</p>
+      <div class="bill" aria-live="polite" aria-atomic="true">
+        <h2 id="outcome"></h2><strong id="exact"></strong>
+      </div>
+      <table>
+        <caption data-i="table">Bill for this split · USD</caption>
+        <thead><tr><th scope="col" data-i="sku">Model</th><th scope="col" data-i="lost">Lost reads</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
+        <tbody id="items"></tbody>
+        <tfoot><tr><th scope="row" data-i="total">Total</th><td>200,000</td><td>3.90</td><td id="billTotal"></td></tr></tfoot>
+      </table>
+      <noscript>Enable JavaScript to inspect a split. 离线试算需要启用 JavaScript。</noscript>
+    </section>
+    <details>
+      <summary data-i="how">How does the cost change?</summary>
+      <p data-i="rates">A lost read becomes fresh input. Per million tokens that adds $0.90 on small or $9.50 on large. Outputs and the number of input tokens stay fixed.</p>
+      <p data-i="math">If x losses fall on large, B costs $3.48 + $0.0000086 × x. Only whole tokens are possible. This example assumes linear billing, no new hits and no other fees.</p>
+    </details>
+    <details>
+      <summary data-i="proof">Check the evidence</summary>
+      <p data-i="verify">This page simulates the included case locally. Use the repository to verify the source cards, reproduce the four Knolo lookups and rerun the arithmetic. A lookup alone cannot establish a bill.</p>
+      <code>npm ci --ignore-scripts --no-audit<br>npm test<br>npm run verify<br>npm run rebuild</code>
+      <a href="https://github.com/wlgljh/api-quote-review/tree/main/evidence" rel="noreferrer" data-i="files">View the receipts on GitHub</a>
+    </details>
+  </main>
+  <footer><a href="https://github.com/wlgljh/api-quote-review" rel="noreferrer">GitHub ↗</a><span data-i="foot">Apache-2.0 · Synthetic data · No uploads</span></footer>
+  <script>'use strict';
+// Exact quote arithmetic. One money unit is 10^-12 USD:
+// one token times one microdollar per million tokens.
+function check(ok, why) {
+  if (!ok) throw new TypeError(why);
+}
+
+function object(value, label) {
+  check(value !== null && typeof value === 'object' && !Array.isArray(value), 'Expected ' + label);
+}
+
+function fields(value, required, extras = []) {
+  object(value, 'object');
+  for (const key of required) check(Object.hasOwn(value, key), 'Missing ' + key);
+  for (const key of Object.keys(value)) {
+    check(required.includes(key) || extras.includes(key), 'Unexpected field ' + key);
+  }
+}
+
+function tokens(value) {
+  check(typeof value === 'string' && /^(0|[1-9]\d{0,23})$/.test(value), 'Use whole token strings');
+  return BigInt(value);
+}
+
+function rate(value) {
+  check(typeof value === 'string' && /^(0|[1-9]\d{0,8})(\.\d{1,6})?$/.test(value), 'Invalid rate');
+  const [whole, fraction = ''] = value.split('.');
+  return BigInt(whole + fraction.padEnd(6, '0'));
+}
+
+function usd(amount) {
+  const digits = (amount < 0n ? -amount : amount).toString().padStart(13, '0');
+  const cents = digits.slice(-12).replace(/0+$/, '').padEnd(2, '0');
+  return (amount < 0n ? '-' : '') + digits.slice(0, -12) + '.' + cents;
+}
+
+// Only accept this declarative contract. Retrieved text is data, never executable code.
+function readRules(cards) {
+  fields(cards, ['meter', 'allocation', 'tariff']);
+  const { meter, allocation, tariff } = cards;
+  fields(meter, ['rule', 'basis', 'unit', 'charges']);
+  check(
+    meter.rule === 'meter' &&
+      meter.unit === 'cached_input_tokens' &&
+      JSON.stringify(meter.basis) === '["inclusive","fresh"]' &&
+      JSON.stringify(meter.charges) === '["fresh","read","output"]',
+    'Unknown metering convention',
+  );
+  fields(allocation, ['rule', 'mode', 'newHits', 'compare']);
+  check(
+    allocation.rule === 'allocation' &&
+      allocation.mode === 'bounded_loss' &&
+      allocation.newHits === false &&
+      allocation.compare === 'strict_before_rounding',
+    'Unknown loss rule',
+  );
+  fields(tariff, ['rule', 'currency', 'per', 'models']);
+  check(
+    tariff.rule === 'tariff' && tariff.currency === 'USD' && tariff.per === '1000000',
+    'Expected USD per million',
+  );
+  object(tariff.models, 'model rates');
+  const offers = new Map();
+  for (const [name, plans] of Object.entries(tariff.models)) {
+    check(/^[a-z][a-z0-9_-]{0,31}$/.test(name), 'Invalid model label');
+    fields(plans, ['A', 'B']);
+    function rates(card) {
+      fields(card, meter.charges);
+      return Object.fromEntries(meter.charges.map((key) => [key, rate(card[key])]));
+    }
+    offers.set(name, { A: rates(plans.A), B: rates(plans.B) });
+  }
+  check(offers.size > 0 && offers.size <= 128, 'Expected 1 to 128 models');
+  return { meter, offers };
+}
+
+const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0n);
+const min = (a, b) => (a < b ? a : b);
+const max = (a, b) => (a > b ? a : b);
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+function normalize(row, rules) {
+  fields(row, ['model', 'basis', 'input', 'read', 'output'], ['lostAtLeast', 'lostAtMost']);
+  const { model, basis } = row;
+  check(rules.offers.has(model), 'Unknown model');
+  check(rules.meter.basis.includes(basis), 'Specify the input basis');
+  const read = tokens(row.read),
+    output = tokens(row.output);
+  const fresh = tokens(row.input) - (basis === 'inclusive' ? read : 0n);
+  check(fresh >= 0n, 'Reads exceed inclusive input');
+  const lo = Object.hasOwn(row, 'lostAtLeast') ? tokens(row.lostAtLeast) : 0n;
+  const hi = Object.hasOwn(row, 'lostAtMost') ? tokens(row.lostAtMost) : read;
+  check(lo <= hi && hi <= read, 'Impossible row bounds');
+  const { A, B } = rules.offers.get(model);
+  const price = (p) => fresh * p.fresh + read * p.read + output * p.output;
+  return { model, fresh, read, output, lo, hi, a: price(A), b: price(B), extra: B.fresh - B.read };
+}
+
+// After satisfying every floor, move loss to the cheapest (or dearest) row
+// with spare capacity. Witnesses include a subtotal for every model.
+function extreme(rows, loss, a) {
+  let remaining = loss - sum(rows, 'lo');
+  let b = 0n;
+  const allocation = rows
+    .map((row) => {
+      const take = min(row.hi - row.lo, remaining);
+      remaining -= take;
+      const moved = row.lo + take;
+      const subtotal = row.b + moved * row.extra;
+      b += subtotal;
+      return {
+        model: row.model,
+        lost: String(moved),
+        retained: String(row.read - moved),
+        freshB: String(row.fresh + moved),
+        output: String(row.output),
+        aUsd: usd(row.a),
+        bUsd: usd(subtotal),
+      };
+    })
+    .sort((x, y) => compare(x.model, y.model));
+  check(remaining === 0n, 'Unallocated loss');
+  return { b, witness: { bUsd: usd(b), bMinusAUsd: usd(b - a), allocation } };
+}
+
+// With two models the expensive-loss count x determines the complete split.
+// B(x) = b0 + cheap.extra * loss + (dear.extra - cheap.extra) * x.
+function breakpoint(rows, loss, a, b0) {
+  if (rows.length !== 2) return null;
+  const [cheap, dear] = rows;
+  const slope = dear.extra - cheap.extra;
+  if (!slope) return null;
+  const lo = max(dear.lo, loss - cheap.hi);
+  const hi = min(dear.hi, loss - cheap.lo);
+  const start = b0 + cheap.extra * loss;
+  const point = (x) =>
+    x < lo || x > hi ? null : { lost: String(x), bUsd: usd(start + slope * x) };
+  const target = a - start;
+  // Reaching here requires the interval to touch or cross A.
+  check(target >= 0n, 'Expected a crossing');
+  return {
+    model: dear.model,
+    fromLost: String(lo),
+    throughLost: String(hi),
+    lastBCheaper: target > 0n ? point((target - 1n) / slope) : null,
+    equal: target % slope === 0n ? point(target / slope) : null,
+    firstACheaper: point(target / slope + 1n),
+  };
+}
+
+function review(input, cards) {
+  const rules = readRules(cards);
+  fields(input, ['unit', 'retained', 'rows']);
+  check(input.unit === rules.meter.unit, 'Need cached input tokens, not requests or a percentage');
+  check(
+    Array.isArray(input.rows) && input.rows.length > 0 && input.rows.length <= 128,
+    'Expected 1 to 128 rows',
+  );
+  const rows = input.rows
+    .map((row) => normalize(row, rules))
+    .sort((x, y) => compare(x.extra, y.extra) || compare(x.model, y.model));
+  check(new Set(rows.map((r) => r.model)).size === rows.length, 'Duplicate model');
+  const read = sum(rows, 'read'),
+    kept = tokens(input.retained),
+    loss = read - kept;
+  check(sum(rows, 'lo') <= loss && loss <= sum(rows, 'hi'), 'Infeasible retained count');
+  const a = sum(rows, 'a'),
+    b0 = sum(rows, 'b');
+  const low = extreme(rows, loss, a);
+  const high = extreme([...rows].reverse(), loss, a);
+  const result =
+    high.b < a
+      ? 'B_CHEAPER'
+      : low.b > a
+        ? 'A_CHEAPER'
+        : low.b === a && high.b === a
+          ? 'TIE'
+          : 'NEED_SPLIT';
+  return {
+    result,
+    unit: input.unit,
+    read: String(read),
+    retained: String(kept),
+    lost: String(loss),
+    aUsd: usd(a),
+    fullRetentionBUsd: usd(b0),
+    low: low.witness,
+    high: high.witness,
+    next: result === 'NEED_SPLIT' ? breakpoint(rows, loss, a, b0) : null,
+  };
+}
+const example = {"unit":"cached_input_tokens","retained":"1800000","rows":[{"model":"small","basis":"inclusive","input":"1200000","read":"1000000","output":"50000"},{"model":"large","basis":"fresh","input":"200000","read":"1000000","output":"50000"}]};
+const terms = {"meter":{"rule":"meter","basis":["inclusive","fresh"],"unit":"cached_input_tokens","charges":["fresh","read","output"]},"tariff":{"rule":"tariff","currency":"USD","per":"1000000","models":{"small":{"A":{"fresh":"1","read":"0.20","output":"2"},"B":{"fresh":"1","read":"0.10","output":"2"}},"large":{"A":{"fresh":"10","read":"1","output":"8"},"B":{"fresh":"10","read":"0.50","output":"8"}}}},"allocation":{"rule":"allocation","mode":"bounded_loss","newHits":false,"compare":"strict_before_rounding"}};
+const el = (id) => document.getElementById(id);
+const zhLabels = {
+  eyebrow: '缓存保留量 · 虚构报价',
+  title: '保留了九成缓存，账单会是多少？',
+  intro:
+    'A 有 200 万个缓存读取 Token，B 保留了其中 180 万个。少命中的 20 万个来自哪个模型，决定了哪份报价更便宜。',
+  fixed: 'A · 原始费用',
+  bounds: 'B · 可能的费用',
+  save: '节省 $0.42',
+  more: '多花 $1.30',
+  boundNote: '只要再查一项数据，就能比较高低。大模型少命中了多少个缓存 Token？',
+  choose: '大模型少命中的 Token 数',
+  left: '0 · 全在小模型',
+  right: '200,000 · 全在大模型',
+  cheap: 'B 最低',
+  half: '均分',
+  dear: 'B 最高',
+  hint: '试试 48,837 和 48,838。两次的账单按美分都显示为 $3.90，相差一个 Token 却能让结果反过来。',
+  table: '当前分配的费用明细 · 美元',
+  sku: '模型',
+  lost: '少命中',
+  total: '合计',
+  how: '费用是怎样变化的？',
+  rates:
+    '未命中的缓存改按普通输入计价。每百万 Token，小模型增加 0.90 美元，大模型增加 9.50 美元。输入和输出总量保持不变。',
+  math: '设大模型少命中 x 个 Token，则 B 的费用为 3.48 + 0.0000086 × x 美元。x 只能取整数。本例按用量线性计费，不新增命中，不计其他费用。',
+  proof: '如何复核依据？',
+  verify:
+    '本页在设备上试算虚构案例。可用仓库中的命令验证规则来源、复跑四次 Knolo 查询和检验计算过程。查询凭据本身不能证明账单正确。',
+  files: '在 GitHub 查看查询凭据',
+  foot: 'Apache-2.0 · 虚构数据 · 无上传',
+};
+const words = [...document.querySelectorAll('[data-i]')].map((n) => [n, n.textContent]);
+const buttons = [...document.querySelectorAll('[data-x]')];
+let zh =
+  location.hash === '#zh' ||
+  (location.hash !== '#en' && navigator.language.toLowerCase().startsWith('zh'));
+const group = (x) => Number(x).toLocaleString('en-US');
+function renderSplit() {
+  const x = el('split').value;
+  const rows = example.rows.map((row) =>
+    row.model === 'large' ? { ...row, lostAtLeast: x, lostAtMost: x } : row,
+  );
+  const r = review({ ...example, rows }, terms);
+  const bWins = r.result === 'B_CHEAPER';
+  el('count').textContent = group(x);
+  el('marker').style.left = Number(x) / 2000 + '%';
+  for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.x === x));
+  const bill = r.low;
+  const gap = '$' + bill.bMinusAUsd.replace('-', '');
+  const who = bWins ? 'B' : 'A';
+  el('outcome').textContent = who + (zh ? ' 少花 ' : ' costs less by ') + gap;
+  el('exact').textContent = 'B  $' + bill.bUsd;
+  el('outcome').parentElement.classList.toggle('higher', !bWins);
+  el('billTotal').textContent = bill.bUsd;
+  el('items').replaceChildren();
+  for (const line of bill.allocation) {
+    const tr = document.createElement('tr');
+    const name = zh ? (line.model === 'small' ? '小模型' : '大模型') : line.model;
+    for (const [i, value] of [name, group(line.lost), line.aUsd, line.bUsd].entries()) {
+      const cell = document.createElement(i ? 'td' : 'th');
+      if (!i) cell.scope = 'row';
+      cell.textContent = value;
+      tr.appendChild(cell);
+    }
+    el('items').appendChild(tr);
+  }
+}
+function language() {
+  document.documentElement.lang = zh ? 'zh-Hans' : 'en';
+  document.title = zh ? 'API 报价复核 · 缓存保留量' : 'API Quote Review · Cache retention';
+  el('lang').textContent = zh ? 'English' : '中文';
+  el('lang').lang = zh ? 'en' : 'zh-Hans';
+  for (const [n, en] of words) n.textContent = zh ? zhLabels[n.dataset.i] : en;
+  renderSplit();
+}
+el('split').addEventListener('input', renderSplit);
+el('lang').addEventListener('click', () => {
+  zh = !zh;
+  language();
+});
+for (const b of buttons)
+  b.addEventListener('click', () => {
+    el('split').value = b.dataset.x;
+    renderSplit();
+  });
+language();</script>
+</body>
+</html>

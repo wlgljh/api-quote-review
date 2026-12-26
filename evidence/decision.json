@@ -1,0 +1,99 @@
+{
+  "pin": {
+    "sha256": "fe15ae4540c2700bc0b3dbbaf26b5d25407773e99f9a6cb60882a8c9638fcb8f",
+    "stateRoot": "sha256-47bab829e9df52f92f855294fa1d62b13abddc23b0b9ada170aaefd8ef5d203a"
+  },
+  "bindings": {
+    "allocation": {
+      "query": "lost hit allocation",
+      "objectId": "sha256-5dc0ab01faf35a75d7018b0f0b279919aee51ae3c038881e457118ace4aa5504",
+      "resultRoot": "sha256-074f07dcca1b84b06bd3b01b844317c25d51a7fb01a67a5584d421dab768a1af"
+    },
+    "meter": {
+      "query": "input counter basis",
+      "objectId": "sha256-66fe0c68df68e02a29ffff2c35761ec0e508f6258ade39c87812fbafb011c867",
+      "resultRoot": "sha256-5eb043739d5f20b80fcc93c534cb5e5a54a533a896a1c0065c9875299283e132"
+    },
+    "requests": {
+      "query": "request percentage for operations",
+      "objectId": "sha256-f498211aea1378ff1d769bb86452645711d4221136a50a509b8737ae5b6e9843",
+      "resultRoot": "sha256-e3bf777f99a1264eac80f4a8c950cdb437c421fb32aa40d78ebb3ce362b3a302"
+    },
+    "tariff": {
+      "query": "transfer tariff schedule",
+      "objectId": "sha256-e61d08315b68b2558efe3a0d5843fe9d620420425190dadfcc1cb2b0e08ece01",
+      "resultRoot": "sha256-ebe3e628e5485b008ea149092307db7713605bba82505bbcb03e672189db146a"
+    }
+  },
+  "report": {
+    "result": "NEED_SPLIT",
+    "unit": "cached_input_tokens",
+    "read": "2000000",
+    "retained": "1800000",
+    "lost": "200000",
+    "aUsd": "3.90",
+    "fullRetentionBUsd": "3.30",
+    "low": {
+      "bUsd": "3.48",
+      "bMinusAUsd": "-0.42",
+      "allocation": [
+        {
+          "model": "large",
+          "lost": "0",
+          "retained": "1000000",
+          "freshB": "200000",
+          "output": "50000",
+          "aUsd": "3.40",
+          "bUsd": "2.90"
+        },
+        {
+          "model": "small",
+          "lost": "200000",
+          "retained": "800000",
+          "freshB": "400000",
+          "output": "50000",
+          "aUsd": "0.50",
+          "bUsd": "0.58"
+        }
+      ]
+    },
+    "high": {
+      "bUsd": "5.20",
+      "bMinusAUsd": "1.30",
+      "allocation": [
+        {
+          "model": "large",
+          "lost": "200000",
+          "retained": "800000",
+          "freshB": "400000",
+          "output": "50000",
+          "aUsd": "3.40",
+          "bUsd": "4.80"
+        },
+        {
+          "model": "small",
+          "lost": "0",
+          "retained": "1000000",
+          "freshB": "200000",
+          "output": "50000",
+          "aUsd": "0.50",
+          "bUsd": "0.40"
+        }
+      ]
+    },
+    "next": {
+      "model": "large",
+      "fromLost": "0",
+      "throughLost": "200000",
+      "lastBCheaper": {
+        "lost": "48837",
+        "bUsd": "3.8999982"
+      },
+      "equal": null,
+      "firstACheaper": {
+        "lost": "48838",
+        "bUsd": "3.9000068"
+      }
+    }
+  }
+}

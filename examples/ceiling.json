@@ -1,0 +1,21 @@
+{
+  "unit": "cached_input_tokens",
+  "retained": "1800000",
+  "rows": [
+    {
+      "model": "small",
+      "basis": "inclusive",
+      "input": "1200000",
+      "read": "1000000",
+      "output": "50000"
+    },
+    {
+      "model": "large",
+      "basis": "fresh",
+      "input": "200000",
+      "read": "1000000",
+      "output": "50000",
+      "lostAtMost": "48837"
+    }
+  ]
+}
