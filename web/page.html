@@ -1,73 +1,31 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
-  <title>API Quote Review · Cache retention</title>
-  <meta name="description" content="Explore every possible split of 200,000 lost cache reads between two models. Compare exact costs in a standalone example with replayable Knolo receipts.">
-  <style>/* STYLE */</style>
-</head>
-<body>
-  <header>
-    <b><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#143d34"/><path d="M7 8h12m-12 8h18M7 24h7" stroke="#ddf5a0" stroke-linecap="round" stroke-width="3"/></svg>API Quote Review</b>
-    <button id="lang" type="button" lang="zh-Hans">中文</button>
-  </header>
-  <main>
-    <div class="lead">
-      <p class="overline" data-i="eyebrow">CACHE RETENTION · FICTIONAL QUOTES</p>
-      <h1 data-i="title">What does 90% retention cost?</h1>
-      <p data-i="intro">Of two million cached input tokens on A, B keeps 1.8 million. Which model lost the other 200,000? That determines which quote costs less.</p>
-    </div>
-    <section class="range" aria-labelledby="rangeTitle">
-      <div class="top">
-        <div><h2 data-i="fixed">A · Current bill</h2><strong>$3.90</strong></div>
-        <div><h2 id="rangeTitle" data-i="bounds">B · Possible bills</h2><strong>$3.48 – $5.20</strong></div>
-      </div>
-      <div class="track" aria-hidden="true"><div class="line"></div><div id="marker"></div></div>
-      <div class="ends"><span data-i="save">Save $0.42</span><span data-i="more">Pay $1.30 more</span></div>
-      <p class="explain" data-i="boundNote">To settle the comparison, ask how many cache reads the large model lost.</p>
-    </section>
-    <section class="control" aria-labelledby="choose">
-      <div class="row">
-        <h2 id="choose" data-i="choose">Lost reads on the large model</h2>
-        <output id="count" for="split">100,000</output>
-      </div>
-      <input aria-labelledby="choose" aria-describedby="hint" type="range" min="0" max="200000" step="1" value="100000" id="split">
-      <div class="ends"><span data-i="left">0 · All losses on small</span><span data-i="right">200,000 · All on large</span></div>
-      <div class="picks" id="picks">
-        <button data-x="0" data-i="cheap">Lowest B</button>
-        <button data-x="48837">48,837</button>
-        <button data-x="48838">48,838</button>
-        <button data-x="100000" data-i="half">Even split</button>
-        <button data-x="200000" data-i="dear">Highest B</button>
-      </div>
-      <p id="hint" data-i="hint">Compare 48,837 and 48,838. A single token changes the winner even though both bills round to $3.90.</p>
-      <div class="bill" aria-live="polite" aria-atomic="true">
-        <h2 id="outcome"></h2><strong id="exact"></strong>
-      </div>
-      <table>
-        <caption data-i="table">Bill for this split · USD</caption>
-        <thead><tr><th scope="col" data-i="sku">Model</th><th scope="col" data-i="lost">Lost reads</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
-        <tbody id="items"></tbody>
-        <tfoot><tr><th scope="row" data-i="total">Total</th><td>200,000</td><td>3.90</td><td id="billTotal"></td></tr></tfoot>
-      </table>
-      <noscript>Enable JavaScript to inspect a split. 离线试算需要启用 JavaScript。</noscript>
-    </section>
-    <details>
-      <summary data-i="how">How does the cost change?</summary>
-      <p data-i="rates">A lost read becomes fresh input. Per million tokens that adds $0.90 on small or $9.50 on large. Outputs and the number of input tokens stay fixed.</p>
-      <p data-i="math">If x losses fall on large, B costs $3.48 + $0.0000086 × x. Only whole tokens are possible. This example assumes linear billing, no new hits and no other fees.</p>
-    </details>
-    <details>
-      <summary data-i="proof">Check the evidence</summary>
-      <p data-i="verify">This page simulates the included case locally. Use the repository to verify the source cards, reproduce the four Knolo lookups and rerun the arithmetic. A lookup alone cannot establish a bill.</p>
-      <code>npm ci --ignore-scripts --no-audit<br>npm test<br>npm run verify<br>npm run rebuild</code>
-      <a href="https://github.com/wlgljh/api-quote-review/tree/main/evidence" rel="noreferrer" data-i="files">View the receipts on GitHub</a>
-    </details>
-  </main>
-  <footer><a href="https://github.com/wlgljh/api-quote-review" rel="noreferrer">GitHub ↗</a><span data-i="foot">Apache-2.0 · Synthetic data · No uploads</span></footer>
-  <script>/* SCRIPT */</script>
-</body>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+    <meta name="theme-color" content="#123d36">
+    <title>API Quote Review · Cache retention</title>
+    <meta name="description" content="Compare two text API quotes when only the total retained cache count is known. Try real rates locally, see the full cost range and replay four Knolo receipts offline.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23103933' rx='11'/%3E%3Cpath d='M8 29L18 17l6 4 8-12' fill='none' stroke='%23c5f792' stroke-width='3'/%3E%3Cpath d='M7 22h26' fill='none' stroke='%23fff' stroke-dasharray='5 3' stroke-width='2'/%3E%3C/svg%3E">
+    <style>/* STYLE */</style>
+  </head>
+  <body>
+    <a id="skip" class="skip" href="#main">Skip to comparison</a>
+    <header id="top"></header>
+    <main id="main" class="wrap" tabindex="-1">
+      <section class="loading">
+        <h1>API Quote Review</h1>
+        <p>Checking the reference pack and four receipts…</p>
+        <p lang="zh-Hans">正在本机验证示例包和四条查询凭据…</p>
+        <noscript><p>JavaScript is required. 请启用 JavaScript 或在本机运行命令行版。</p></noscript>
+        <a href="https://github.com/wlgljh/api-quote-review#reproduce" rel="noreferrer">Command line · 命令行版</a>
+      </section>
+    </main>
+    <footer id="footer"></footer>
+    <div id="notice" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+    <script>/* SCRIPT */</script>
+  </body>
 </html>

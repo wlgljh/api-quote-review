@@ -22,7 +22,17 @@ Compare both JSON results with [verification.json](evidence/verification.json) u
 4. [cards.mjs](src/cards.mjs) checks the query role. A valid request-coverage receipt is deliberately offered as a token meter and must be refused. No bytes or signatures are altered. With the right role the runner calls `knolo_get` for the returned object at the verified state root. It checks the card against the source and reads one JSON fragment as data.
 5. [quote.mjs](src/quote.mjs) checks the three applicable rules and computes both attainable itemized bills. [decision.json](evidence/decision.json) records the roots, object IDs and numeric result. The request-coverage lookup is included as a negative control. The other three determine the calculation.
 
-Receipts establish the lookup and replay under this local policy. They cannot establish that an input summary reflects real usage, that an offer applies to a customer, or that the arithmetic is right. Review the assumptions and run both [independent tests](test).
+Receipts establish the lookup and replay under this local policy. They cannot establish that an input summary reflects real usage, that an offer applies to a customer, or that the arithmetic is right. Review the assumptions and run the [independent tests](test).
+
+## Check the standalone page
+
+[The web verifier](web/proof.js) uses the same Core version directly. It decodes the embedded image, checks the byte identifier and state root, runs `verifyKnoloReceiptBundleV1` on each record, and checks its redacted reader role, query, object and result root. Web Crypto computes the digest of each original receipt file. The application compares the verification result and citation fields with the saved CLI output. It reads the returned objects from the image and requires a match to the complete original report. Failure leaves the calculator unavailable.
+
+Use **Evidence** to inspect the exact objects, download the pack or individual receipts, and repeat the check. The page can replay existing records without a live MCP service. Use the CLI for a fresh mount, search, receipt export or independent `cite` invocation. The page, its expected values and the bundled code arrive together. For an independent trust anchor, check the pin against the published submission.
+
+Run `npm run site` after editing the modules. [The builder](tools/site.mjs) bundles only the application and the required parts of Core. It includes the license and notice, sets a script hash and denies page-initiated network connections. `npm test` verifies the generated HTML and both figures against a clean in-memory build. DOM tests use jsdom and axe-core. They cover interactions, error states and accessible names. Real-device layout, clipboard permissions and print dialogs still depend on the browser.
+
+Upstream workflow references include [sharing and mounting a pack](https://github.com/HiveForensics-AI/knolo-core/blob/main/docs/guides/pack-share-mount.md) and the [portable receipt guide](https://github.com/HiveForensics-AI/knolo-core/blob/main/docs/guides/receipt-bundle.md).
 
 ## Stable and variable fields
 

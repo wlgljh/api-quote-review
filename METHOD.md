@@ -18,7 +18,7 @@ B is cheaper exactly when 86 × x < 4,200,000. The last qualifying whole count i
 
 ## Apply it to other counts
 
-Use JSON with unique keys. Give one row per model in the observed workload. The shipped quote recognizes `small` and `large`. A new rate card requires a new image and review of the assumptions.
+Use JSON with unique keys. Give one row per model in the observed workload. The shipped quote recognizes `small` and `large`. Editing the rates in the web application creates a separate case in memory. To publish a different tariff with its own retrieval evidence, review the assumptions and build a new image.
 
 - `unit` must be `cached_input_tokens`. `retained` counts the original cached tokens B still serves as reads. It is an exact count over all rows.
 - Each row needs `model`, `basis`, `input`, `read` and `output`. The basis is `inclusive` when input contains reads or `fresh` when it excludes them. `read` is the original cached input on A.
@@ -34,10 +34,26 @@ For each row i, let dᵢ be B's fresh price minus its read price. Let lᵢ be it
 
 The variable part of B is the sum of dᵢ × lᵢ divided by a million. Begin at every Lᵢ, then allocate D − ΣLᵢ remaining losses to the lowest dᵢ first up to each Uᵢ. If another feasible solution assigns a loss to a dearer row when a cheaper row has spare capacity, moving one loss to the cheaper row preserves the constraints and cannot raise the price. Repeating this exchange yields the first allocation. Reversing the order gives the other endpoint. Both are actual integer witnesses. Sorting dominates the work at O(n log n).
 
-The app reports a winner only when the entire interval lies strictly on one side of A. If both endpoints equal A it reports `TIE`. An interval containing both a tie and a strict winner yields `NEED_SPLIT`. For two rows with different marginal prices, measuring one split determines the other. The `next` field reports the breakpoints for the higher marginal rate when the winner is uncertain. For larger cases the bounds and witnesses still work, with no single-row threshold asserted.
+The app reports a winner only when the entire interval lies strictly on one side of A. If both endpoints equal A it reports `TIE`. An interval containing both a tie and a strict winner yields `NEED_SPLIT`. For two rows with different marginal prices, measuring one split determines the other. The core report's `next` field describes that two-model breakpoint. It is null for larger cases.
+
+## What the chart adds
+
+[The sweep](src/sweep.mjs) selects a movable row with the largest price difference. Call its lost count x. Its feasible integer interval runs from the larger of its own floor and D minus all other ceilings, through the smaller of its own ceiling and D minus all other floors. A single feasible point needs no slider.
+
+Hold x fixed. Allocate the remaining losses in both cost orders, just as above. Both B bounds are nondecreasing in x. Moving a loss to the selected row replaces a cost no higher than its own. The slopes change only when another row's spare capacity fills. The plotted vertices use those cumulative capacities. The shaded band shows the conditional endpoints. A discrete allocation need not realize every price inside the band.
+
+The last integer with the **upper** bill strictly below A is sufficient for B up through that point. The first with the **lower** bill above A is sufficient for A from there onward. Either threshold can be absent. Binary search uses exact integers. Plot coordinates alone use floating point. Every chosen point is checked by running the underlying solver with equal lower and upper limits on the selected row.
+
+The endpoint calculation costs O(n log n). Building the plot takes O(n² + n log U) time for n models and a selected interval of width U, with O(n) stored vertices. Inputs are limited to 128 models. The cost does not grow linearly with the number of tokens.
+
+## Saved case format
+
+[The project module](src/project.mjs) accepts a bare input using the reference tariffs or an `api-quote-review/v1` export of at most 1 MiB. The latter contains the reference `pin`, `input`, a pair of `prices` per model, optional display names in `labels`, the complete `report` and a `simulation`. Its `edge` names the selected lower or upper witness. Import recomputes both reports and checks the entire structure before replacing the current case. A saved report is an editable calculation record. Someone who changes inputs and recomputes the results can produce a different, internally consistent report.
+
+The reference meter and allocation rules continue to apply when a user replaces the rates. IDs are lowercase ASCII letters, digits, underscores or hyphens, starting with a letter, up to 32 characters. The editor creates IDs and permits separate local labels, including Chinese names. CSV rows preserve exact text and prefix potentially active spreadsheet labels with an apostrophe. Use JSON for lossless reimport.
 
 ## Independent checks
 
 [One test](test/quote.test.mjs) bills every one of the 200,001 splits directly at the integer cent-per-million rates. It counts 48,838 splits favoring B and 151,163 favoring A. These counts describe possible allocations. They say nothing about how likely any split is.
 
-[A second oracle](test/oracle.test.mjs) enumerates 3,000 allocations grouped into 1,944 feasible problems with three models. It checks the lower and upper amounts, the actual witness splits and the winner for positive, tied and mixed marginal costs. This is a bounded test in addition to the exchange argument.
+[A second oracle](test/oracle.test.mjs) enumerates 3,000 allocations grouped into 1,944 feasible problems with three models. It checks the lower and upper amounts, the actual witness splits, each conditional endpoint, the chart segments and the threshold decisions for positive, tied and mixed marginal costs. This is a bounded test in addition to the exchange argument.

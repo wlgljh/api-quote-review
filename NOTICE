@@ -1,0 +1,9 @@
+API Quote Review
+Original synthetic materials and application by wlgljh with OpenAI Codex.
+Licensed under the Apache License, Version 2.0.
+
+The standalone web application includes bundled and minified portions of
+@knolo/core 6.2.4 by Sam Paniagua, distributed under Apache-2.0.
+https://github.com/HiveForensics-AI/knolo-core/tree/main/packages/core
+The original package source is unmodified. This build selects only the
+browser-compatible components used for image and query verification.

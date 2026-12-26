@@ -1,0 +1,120 @@
+@page {
+  size: A4;
+  margin: 15mm 15mm 14mm;
+}
+@media print {
+  :root,
+  body {
+    background: white;
+    color: #172f29;
+    font-size: 10pt;
+    line-height: 1.4;
+  }
+  #top,
+  #footer,
+  #notice,
+  #modal,
+  #skip,
+  #main > .screen {
+    display: none !important;
+  }
+  #main {
+    padding: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+  #main > .paper {
+    display: block !important;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .paper .paper-head,
+  .paper .report-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 9mm;
+  }
+  .paper .paper-head {
+    padding-bottom: 3mm;
+    border-bottom: 1.2pt solid #17594b;
+    color: #17594b;
+    font-size: 10pt;
+  }
+  .paper .report-line {
+    justify-content: flex-start;
+    font-size: 14pt;
+    color: #135140;
+    flex-wrap: wrap;
+    row-gap: 1mm;
+  }
+  .paper h1,
+  :lang(zh-Hans) .paper h1 {
+    font-size: 19pt;
+    margin: 4mm 0 2mm;
+    letter-spacing: -0.3pt;
+  }
+  .paper h2,
+  :lang(zh-Hans) .paper h2 {
+    font-size: 11pt;
+    margin: 4mm 0 1.8mm;
+    color: #124639;
+    letter-spacing: 0;
+    break-after: avoid;
+  }
+  .paper p,
+  :lang(zh-Hans) .paper p {
+    font-size: 9.5pt;
+    line-height: 1.45;
+    color: #293e39;
+    margin: 1.7mm 0;
+    orphans: 2;
+    widows: 2;
+  }
+  .paper table {
+    table-layout: fixed;
+    border-top: 0.6pt solid #819b8e;
+  }
+  .paper thead {
+    display: table-header-group;
+  }
+  .paper th,
+  .paper td {
+    font-size: 8.5pt;
+    line-height: 1.35;
+    padding: 1.45mm 1.1mm;
+    border-bottom: 0.5pt solid #cad6ce;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .paper th {
+    font-weight: 660;
+    color: #194539;
+    border-color: #96aca0;
+  }
+  .paper tr,
+  .paper-end {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .paper tr.total td {
+    font-weight: 670;
+    border-color: #678b7c;
+  }
+  .paper-end {
+    margin-top: 4mm;
+    border-top: 1pt solid #537d6d;
+  }
+  .paper-end h2 {
+    margin-top: 3mm;
+  }
+  .paper-end p,
+  :lang(zh-Hans) .paper-end p {
+    font-size: 8.5pt;
+  }
+  .paper .pin-line {
+    font-size: 8pt;
+    font-family: Consolas, monospace;
+    line-height: 1.45;
+  }
+}

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { review } from '../src/quote.mjs';
+import { sweep } from '../src/sweep.mjs';
 
 const intervals = [
   [0, 0],
@@ -83,7 +84,40 @@ test('every feasible total of 1,944 three-model cases matches both attainable ex
                 allocations++;
               }
           for (const [lost, cases] of byTotal) {
-            const r = review({ unit: terms.meter.unit, retained: String(6 - lost), rows }, terms);
+            const input = { unit: terms.meter.unit, retained: String(6 - lost), rows };
+            const r = review(input, terms);
+            const s = sweep(input, terms);
+            const q = models.indexOf(s.model);
+            const bins = new Map();
+            for (const c of cases) {
+              const x = BigInt(c.loss.split(',')[q]);
+              if (!bins.has(x)) bins.set(x, []);
+              bins.get(x).push(c.bill);
+            }
+            const keys = [...bins.keys()].sort((x, y) => Number(x - y));
+            assert.equal(s.left, keys[0]);
+            assert.equal(s.right, keys.at(-1));
+            assert.equal(s.curve[0].x, s.left);
+            assert.equal(s.curve.at(-1).x, s.right);
+            assert.equal(s.lastB, keys.filter((x) => Math.max(...bins.get(x)) < 30).at(-1) ?? null);
+            assert.equal(s.firstA, keys.find((x) => Math.min(...bins.get(x)) > 30) ?? null);
+            for (const x of keys) {
+              const exact = s.at(x);
+              const bounds = s.point(x);
+              assert.equal(micro(exact.low.bUsd), Math.min(...bins.get(x)));
+              assert.equal(micro(exact.high.bUsd), Math.max(...bins.get(x)));
+              for (const side of ['low', 'high']) {
+                assert.equal(bounds[side], BigInt(micro(exact[side].bUsd)) * 1000000n);
+                const first = s.curve.filter((v) => v.x <= x).at(-1);
+                const last = s.curve.find((v) => v.x >= x);
+                if (last.x > first.x) {
+                  assert.equal(
+                    (bounds[side] - first[side]) * (last.x - first.x),
+                    (x - first.x) * (last[side] - first[side]),
+                  );
+                }
+              }
+            }
             assert.equal(micro(r.aUsd), 30);
             const min = Math.min(...cases.map((x) => x.bill)),
               max = Math.max(...cases.map((x) => x.bill));
